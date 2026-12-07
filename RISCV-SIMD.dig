@@ -1,0 +1,4261 @@
+<?xml version="1.0" encoding="utf-8"?>
+<circuit>
+  <version>2</version>
+  <attributes/>
+  <visualElements>
+    <visualElement>
+      <elementName>RAMDualPort</elementName>
+      <elementAttributes>
+        <entry>
+          <string>AddrBits</string>
+          <int>12</int>
+        </entry>
+        <entry>
+          <string>isProgramMemory</string>
+          <boolean>true</boolean>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>Memory</string>
+        </entry>
+        <entry>
+          <string>Bits</string>
+          <int>32</int>
+        </entry>
+        <entry>
+          <string>intFormat</string>
+          <intFormat>hex</intFormat>
+        </entry>
+      </elementAttributes>
+      <pos x="240" y="2380"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>reg32</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>memData:32,PCWrite,CLK,RESET</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY reg32 IS
+	PORT(
+		memData : IN STD_LOGIC_VECTOR(31 downto 0);
+		PCWrite : IN STD_LOGIC;
+		CLK : IN STD_LOGIC;
+		RESET : IN STD_LOGIC;
+		memOutput : OUT STD_LOGIC_VECTOR(31 downto 0)
+	);
+END reg32;
+
+ARCHITECTURE reg32_logic OF reg32 IS
+	BEGIN
+	
+		PROCESS(CLK, RESET)
+			BEGIN
+				IF(Reset = &apos;1&apos;) THEN
+					memOutput &lt;= x&quot;00000000&quot;;
+				ELSIF (RISING_EDGE(CLK) AND (PCWrite = &apos;1&apos;)) THEN
+					memOutput &lt;= memData;
+				ELSE
+					memOutput &lt;= memOutput;
+				END IF;
+		END PROCESS;
+
+	END reg32_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>memOutput:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="-160" y="2400"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>pipelineReg</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>instruction:32,PC:32,IFFlush,IFIDWrite,CLK,RESET</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY pipelineReg IS
+	PORT(
+		instruction : IN STD_LOGIC_VECTOR(31 downto 0);
+		PC : IN STD_LOGIC_VECTOR(31 downto 0);
+		IFFlush : IN STD_LOGIC;
+		IFIDWrite : IN STD_LOGIC;
+		CLK : IN STD_LOGIC;
+		RESET : IN STD_LOGIC;
+		instructionOutput : OUT STD_LOGIC_VECTOR(31 downto 0);
+		PCOut : OUT STD_LOGIC_VECTOR(31 downto 0)
+	);
+END pipelineReg;
+
+ARCHITECTURE pipelineReg_logic OF pipelineReg IS
+	BEGIN
+	
+		PROCESS(CLK, RESET)
+			BEGIN
+				IF(Reset = &apos;1&apos;) THEN
+					PCOut &lt;= x&quot;00000000&quot;;
+					instructionOutput &lt;= x&quot;00000000&quot;;
+				ELSIF(IFFlush = &apos;1&apos;) THEN
+						instructionOutput &lt;= &quot;00000000000000000000000000010011&quot;;
+						PCOut &lt;= PCOut;
+				ELSIF RISING_EDGE(CLK) THEN
+					IF IFIDWrite = &apos;1&apos; THEN
+						instructionOutput &lt;= instruction;
+						PCOut &lt;= PC;
+					ELSE
+						instructionOutput &lt;= instructionOutput;
+						PCOut &lt;= PCOut;
+					END IF;
+				ELSE
+					instructionOutput &lt;= instructionOutput;
+					PCOut &lt;= PCOut;
+				END IF;
+		END PROCESS;
+
+	END pipelineReg_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>instructionOutput:32,PCOut:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="500" y="2400"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>imm_gen</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>instruction:32</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY imm_gen IS
+	PORT(
+		instruction : IN  STD_LOGIC_VECTOR(31 downto 0);
+		imm_out     : OUT STD_LOGIC_VECTOR(31 downto 0)
+	);
+END imm_gen;
+
+ARCHITECTURE behavioral OF imm_gen IS
+	ALIAS opcode : STD_LOGIC_VECTOR(6 downto 0) IS instruction(6 downto 0);
+	ALIAS sel : STD_LOGIC_VECTOR(1 downto 0) IS instruction(31 downto 30);
+	ALIAS imm : STD_LOGIC_VECTOR(9 downto 0) IS instruction(29 downto 20);
+	ALIAS funct3 : STD_LOGIC_VECTOR(2 downto 0) IS instruction(14 downto 12);
+	ALIAS vecSizePC : STD_LOGIC_VECTOR(1 downto 0) IS instruction(31 downto 30);
+BEGIN
+
+	PROCESS(instruction, opcode)
+	BEGIN
+		CASE opcode IS
+			-- Tipo-I (ex: Load, addi)
+			WHEN &quot;0000011&quot; | &quot;0010011&quot; | &quot;1100111&quot; =&gt;
+				IF((funct3 = (&quot;001&quot;) OR funct3 = (&quot;101&quot;))) THEN
+					IF(sel = &quot;00&quot;) THEN
+						imm_out &lt;= &quot;00&quot; &amp; imm(7 downto 6) &amp; &quot;00&quot; &amp; imm(5 downto 4) &amp; &quot;00&quot; &amp; imm(3 downto 2) &amp; &quot;00&quot; &amp; imm(1 downto 0) &amp; &quot;00&quot; &amp; imm(7 downto 6) &amp; &quot;00&quot; &amp; imm(5 downto 4) &amp; &quot;00&quot; &amp; imm(3 downto 2) &amp; &quot;00&quot; &amp; imm(1 downto 0);
+					ELSIF(sel = &quot;01&quot;) THEN
+						imm_out &lt;= &quot;000&quot; &amp; imm(9 downto 5) &amp; &quot;000&quot; &amp; imm(4 downto 0) &amp; &quot;000&quot; &amp; imm(9 downto 5) &amp; &quot;000&quot; &amp; imm(4 downto 0);
+					ELSIF(sel = &quot;10&quot;) THEN
+						imm_out &lt;= &quot;00000000000&quot; &amp; imm(9 downto 5) &amp; &quot;00000000000&quot; &amp; imm(4 downto 0);
+					ELSE
+						imm_out &lt;= (31 downto 10 =&gt; &apos;0&apos;) &amp; imm;
+					END IF;
+				ELSIF((funct3 = &quot;000&quot;) AND (opcode = &quot;0010011&quot;)) THEN
+					IF(sel = &quot;00&quot;) THEN
+						imm_out &lt;= imm(7 downto 4) &amp; imm(3 downto 0) &amp; imm(7 downto 4) &amp; imm(3 downto 0) &amp; imm(7 downto 4) &amp; imm(3 downto 0) &amp; imm(7 downto 4) &amp; imm(3 downto 0);
+					ELSIF(sel = &quot;01&quot;) THEN
+						imm_out &lt;= imm(7 downto 0) &amp; imm(7 downto 0) &amp; imm(7 downto 0) &amp; imm(7 downto 0);
+					ELSIF(sel = &quot;10&quot;) THEN
+						imm_out &lt;=  &quot;000000&quot; &amp; imm(9 downto 0) &amp; &quot;000000&quot; &amp; imm(9 downto 0);
+					ELSE
+						imm_out &lt;= (31 downto 10 =&gt; &apos;0&apos;) &amp; imm;
+					END IF;
+				ELSE
+					imm_out &lt;= (31 downto 12 =&gt; instruction(31)) &amp; instruction(31 downto 20);
+				END IF;
+
+			-- Tipo-S (ex: Store)
+			WHEN &quot;0100011&quot; =&gt;
+				imm_out &lt;= (31 downto 12 =&gt; instruction(31)) &amp; instruction(31 downto 25) &amp; instruction(11 downto 7);
+
+			-- Tipo-B (ex: Branch / Desvios)
+			WHEN &quot;1100011&quot; =&gt;
+				imm_out &lt;= (31 downto 12 =&gt; instruction(31)) &amp; instruction(7) &amp; instruction(30 downto 25) &amp; instruction(11 downto 8) &amp; &apos;0&apos;;
+				
+			-- Tipo-U
+			WHEN &quot;0110111&quot;  =&gt;
+				imm_out &lt;= instruction(31 downto 12) &amp; x&quot;000&quot;;
+			WHEN &quot;0010111&quot; =&gt;
+				IF(VecSizePC = &quot;11&quot;) THEN
+					imm_out &lt;= instruction(29 downto 12) &amp; &quot;00000000000000&quot;;
+				ELSIF(VecSizePC = &quot;10&quot;) THEN
+					imm_out &lt;= instruction(29 downto 21) &amp; &quot;0000000&quot; &amp; instruction(20 downto 12) &amp; &quot;0000000&quot;;
+				ELSIF(VecSizePC = &quot;01&quot;) THEN
+					imm_out &lt;= instruction(27 downto 24) &amp; &quot;0000&quot; &amp; instruction(23 downto 20) &amp; &quot;0000&quot; &amp; instruction(19 downto 16) &amp; &quot;0000&quot; &amp; instruction(15 downto 12) &amp; &quot;0000&quot;;
+				ELSE
+					imm_out &lt;= instruction(27 downto 26) &amp; &quot;00&quot; &amp; instruction(25 downto 24) &amp; &quot;00&quot; &amp; instruction(23 downto 22) &amp; &quot;00&quot; &amp; instruction(21 downto 20) &amp; &quot;00&quot;
+					&amp; instruction(19 downto 18) &amp; &quot;00&quot; &amp; instruction(17 downto 16) &amp; &quot;00&quot; &amp; instruction(15 downto 14) &amp; &quot;00&quot; &amp; instruction(13 downto 12) &amp; &quot;00&quot;;
+				END IF;
+			-- Tipo-J
+			WHEN &quot;1101111&quot; =&gt;
+    				imm_out &lt;= (31 downto 21 =&gt; instruction(31)) &amp;  -- 11 bits de extensão de sinal
+               			instruction(31)                  &amp;  -- imm[20]       (1 bit)
+               			instruction(19 downto 12)        &amp;  -- imm[19:12]    (8 bits)
+               			instruction(20)                  &amp;  -- imm[11]       (1 bit)
+               			instruction(30 downto 21)        &amp;  -- imm[10:1]     (10 bits)
+               		&apos;0&apos;;
+			WHEN OTHERS =&gt;
+				imm_out &lt;= (others =&gt; &apos;0&apos;);
+		END CASE;
+	END PROCESS;
+
+END behavioral;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>imm_out:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="760" y="2440"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>register_block</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>instruction:32,instruction2:32,CLK,reg_write,rgw_data:32,RESET</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY register_block IS
+	PORT(
+		instruction  : IN  STD_LOGIC_VECTOR(31 downto 0); -- Instrução no estágio ID
+		instruction2 : IN  STD_LOGIC_VECTOR(31 downto 0); -- Instrução no estágio WB
+		CLK          : IN  STD_LOGIC;
+		reg_write    : IN  STD_LOGIC;
+		rgw_data     : IN  STD_LOGIC_VECTOR(31 downto 0);
+		RESET : IN STD_LOGIC;
+		rg1_data     : OUT STD_LOGIC_VECTOR(31 downto 0);
+		rg2_data     : OUT STD_LOGIC_VECTOR(31 downto 0)
+	);
+END register_block;
+
+ARCHITECTURE register_logic OF register_block IS
+
+	type reg_array is array (0 to 31) of std_logic_vector(31 downto 0);
+	signal registers : reg_array := (others =&gt; (others =&gt; &apos;0&apos;));
+	signal rg1, rg2, rgw : STD_LOGIC_VECTOR(4 downto 0);
+
+BEGIN
+	-- Extração direta dos índices dos registradores
+	rg1 &lt;= instruction(19 downto 15);
+	rg2 &lt;= instruction(24 downto 20);
+	rgw &lt;= instruction2(11 downto 7);
+
+	------------------------------------------------------------------
+	-- 1. ESCRITA SÍNCRONA (Acontece APENAS na borda de subida do CLK)
+	------------------------------------------------------------------
+	PROCESS(CLK, RESET)
+	BEGIN
+		IF(Reset = &apos;1&apos;) THEN
+			registers &lt;= (others =&gt; (others =&gt; &apos;0&apos;));
+		ELSIF RISING_EDGE(CLK) THEN
+			IF (reg_write = &apos;1&apos; AND rgw /= &quot;00000&quot;) THEN
+				registers(to_integer(unsigned(rgw))) &lt;= rgw_data;
+			END IF;
+		END IF;
+	END PROCESS;
+
+	------------------------------------------------------------------
+	-- 2. LEITURA COMBINACIONAL COM BYPASS (Responde INSTANTANEAMENTE)
+	------------------------------------------------------------------
+	-- Leitura da porta 1 (rg1):
+	rg1_data &lt;= (others =&gt; &apos;0&apos;) WHEN (rg1 = &quot;00000&quot;) ELSE
+	            rgw_data       WHEN (reg_write = &apos;1&apos; AND rgw /= &quot;00000&quot; AND rgw = rg1) ELSE
+	            registers(to_integer(unsigned(rg1)));
+
+	-- Leitura da porta 2 (rg2):
+	rg2_data &lt;= (others =&gt; &apos;0&apos;) WHEN (rg2 = &quot;00000&quot;) ELSE
+	            rgw_data       WHEN (reg_write = &apos;1&apos; AND rgw /= &quot;00000&quot; AND rgw = rg2) ELSE
+	            registers(to_integer(unsigned(rg2)));
+
+END register_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>rg1_data:32,rg2_data:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="760" y="2200"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>pipelineRegIDEX</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>instruction:32,Imm:32,eq,RegWrite,MemToReg,memRead,memWrite,Branch,ALUOp,ALUSrcB:2,Rg1:32,Rg2:32,CLK,Flush,PC:32,ALUSrcA:2,RESET</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY pipelineRegIDEX IS
+	PORT(
+		instruction : IN STD_LOGIC_VECTOR(31 downto 0);
+		Imm : IN STD_LOGIC_VECTOR(31 downto 0);
+		eq: IN STD_LOGIC;
+		RegWrite : IN STD_LOGIC;
+		MemToReg : IN STD_LOGIC;
+
+		memRead : IN STD_LOGIC;
+		memWrite : IN STD_LOGIC;
+		Branch : IN STD_LOGIC;
+
+		ALUOp : IN STD_LOGIC;
+		ALUSrcB : IN STD_LOGIC_VECTOR (1 downto 0);
+
+		Rg1 : IN STD_LOGIC_VECTOR(31 downto 0);
+		Rg2 : IN STD_LOGIC_VECTOR(31 downto 0);
+		CLK : IN STD_LOGIC;
+		Flush : IN STD_LOGIC;
+		PC : IN STD_LOGIC_VECTOR(31 downto 0);
+		ALUSrcA : IN STD_LOGIC_VECTOR(1 downto 0);
+		RESET : IN STD_LOGIC;
+		instructionOutput : OUT STD_LOGIC_VECTOR(31 downto 0);
+		ImmOut : OUT STD_LOGIC_VECTOR(31 downto 0);
+		eqOut: OUT STD_LOGIC;
+		
+		RegWriteOut : OUT STD_LOGIC;
+		MemToRegOut : OUT STD_LOGIC;
+		
+		memReadOut : OUT STD_LOGIC;
+		memWriteOut : OUT STD_LOGIC;
+		BranchOut : OUT STD_LOGIC;
+
+		ALUOpOUT : OUT STD_LOGIC;
+		ALUSrcBOUT : OUT STD_LOGIC_VECTOR(1 downto 0);
+
+		Rg1Out : OUT STD_LOGIC_VECTOR(31 downto 0);
+		Rg2Out : OUT STD_LOGIC_VECTOR(31 downto 0);
+		PCOut : OUT STD_LOGIC_VECTOR(31 downto 0);
+		ALUSrcAOUT : OUT STD_LOGIC_VECTOR(1 downto 0)
+	);
+END pipelineRegIDEX;
+
+ARCHITECTURE pipelineRegIDEX_logic OF pipelineRegIDEX IS
+	SIGNAL opcode : STD_LOGIC_VECTOR(6 downto 0);
+	BEGIN
+		opcode &lt;= instruction(6 downto 0);
+		PROCESS(CLK, RESET)
+			BEGIN
+				IF((Flush = &apos;1&apos;) OR (RESET = &apos;1&apos;)) THEN
+					IF RESET = &apos;1&apos; THEN
+						instructionOutput &lt;= X&quot;00000000&quot;;
+						BranchOut &lt;= &apos;0&apos;;
+						AluOpOut &lt;= &apos;0&apos;;
+						AluSrcBOut &lt;= &quot;00&quot;;
+						AluSrcAOut &lt;= &quot;00&quot;;
+						ImmOut &lt;= X&quot;00000000&quot;;
+						Rg1Out &lt;= X&quot;00000000&quot;;
+						Rg2Out &lt;= X&quot;00000000&quot;;
+						PCOut &lt;= X&quot;00000000&quot;;
+					ELSE
+						instructionOutput &lt;= instructionOutput;
+						BranchOut &lt;= BranchOut;
+						AluOpOut &lt;= AluOpOut;
+						AluSrcBOut &lt;= AluSrcBOut;
+						AluSrcAOut &lt;= AluSrcAOut;
+						ImmOut &lt;= ImmOut;
+						Rg1Out &lt;= Rg1Out;
+						Rg2Out &lt;= Rg2Out;
+						PCOut &lt;= PCOut;
+						IF(opcode = &quot;1101111&quot;) THEN
+							RegWriteOut &lt;= RegWrite;
+						ELSE
+							RegWriteOut &lt;= &apos;0&apos;;
+						END IF;
+					END IF;
+
+					memToRegOut &lt;= &apos;0&apos;;
+					MemWriteOut &lt;= &apos;0&apos;;
+					MemReadOut &lt;= &apos;0&apos;;
+					eqOut &lt;= &apos;0&apos;;
+
+				ELSIF RISING_EDGE(CLK) THEN
+					instructionOutput &lt;= instruction;
+
+					RegWriteOut &lt;= RegWrite;
+					memToRegOut &lt;= memToReg;
+
+					BranchOut &lt;= Branch;
+					MemWriteOut &lt;= MemWrite;
+					MemReadOut &lt;= MemRead;
+					
+					AluOpOut &lt;= AluOp;
+					AluSrcBOut &lt;= AluSrcB;
+					AluSrcAOut &lt;= AluSrcA;
+
+					Rg1Out &lt;= Rg1;
+					Rg2Out &lt;= Rg2;
+					PCOut &lt;= PC;
+					eqOut &lt;= eq;
+					ImmOut &lt;= Imm;
+				ELSE
+					instructionOutput &lt;= instructionOutput;
+					RegWriteOut &lt;= RegWriteOut;
+					memToRegOut &lt;= memToRegOut;
+
+					BranchOut &lt;= BranchOut;
+					MemWriteOut &lt;= MemWriteOut;
+					MemReadOut &lt;= MemReadOut;
+					
+					AluOpOut &lt;= AluOpOut;
+					AluSrcBOut &lt;= AluSrcBOut;
+					AluSrcAOut &lt;= AluSrcAOut;
+					ImmOut &lt;= ImmOut;
+					Rg1Out &lt;= Rg1Out;
+					Rg2Out &lt;= Rg2Out;
+					PCOut &lt;= PCOut;
+					eqOut &lt;= eqOut;
+					ImmOut &lt;= ImmOut;
+				END IF;
+		END PROCESS;
+
+	END pipelineRegIDEX_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>instructionOutput:32,ImmOut:32,eqOut,RegWriteOut,MemToRegOut,memReadOut,memWriteOut,BranchOut,ALUOpOUT,ALUSrcBOUT:2,Rg1Out:32,Rg2Out:32,PCOut:32,ALUSrcAOUT:2</string>
+        </entry>
+      </elementAttributes>
+      <pos x="1340" y="2220"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>comparator</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>rg1:32,rg2:32,instruction:32</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY comparator IS
+	PORT(
+		rg1 : IN  STD_LOGIC_VECTOR(31 downto 0);
+		rg2 : IN  STD_LOGIC_VECTOR(31 downto 0);
+		instruction : IN  STD_LOGIC_VECTOR(31 downto 0);
+		result : OUT STD_LOGIC
+	);
+END comparator;
+
+ARCHITECTURE behavioral OF comparator IS
+	SIGNAL funct3 : STD_LOGIC_VECTOR(2 downto 0);
+	SIGNAL opcode : STD_LOGIC_VECTOR(6 downto 0);
+BEGIN
+	opcode &lt;= instruction(6 downto 0);
+	funct3 &lt;= instruction(14 downto 12);
+	result &lt;= &apos;1&apos; WHEN (((opcode = &quot;1100011&quot;) AND ((rg1 = rg2 AND funct3 = &quot;000&quot;) OR (rg1 /= rg2 AND funct3 = &quot;001&quot;))) OR
+			(opcode = &quot;1101111&quot;) OR (opcode = &quot;1100111&quot;)) ELSE
+		&apos;0&apos;;
+END behavioral;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>result</string>
+        </entry>
+      </elementAttributes>
+      <pos x="1040" y="2340"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>MUX_3inputs</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>enter1:32,enter2:32,enter3:32,selector:2</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY MUX_3inputs IS
+	PORT(
+		enter1, enter2, enter3 : IN STD_LOGIC_VECTOR (31 downto 0);
+		selector: IN STD_LOGIC_VECTOR (1 downto 0);
+		output : OUT STD_LOGIC_VECTOR (31 downto 0)
+	);
+END MUX_3inputs;
+
+ARCHITECTURE MUX_logic OF MUX_3inputs IS
+	BEGIN
+		output &lt;= enter1 WHEN selector = &quot;00&quot; ELSE
+			enter2 WHEN selector = &quot;01&quot; ELSE
+			enter3;
+
+	END MUX_logic;
+--------------------------------------------------------------------------------</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>output:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="1740" y="2200"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>MUX_3inputs</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>enter1:32,enter2:32,enter3:32,selector:2</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY MUX_3inputs IS
+	PORT(
+		enter1, enter2, enter3 : IN STD_LOGIC_VECTOR (31 downto 0);
+		selector: IN STD_LOGIC_VECTOR (1 downto 0);
+		output : OUT STD_LOGIC_VECTOR (31 downto 0)
+	);
+END MUX_3inputs;
+
+ARCHITECTURE MUX_logic OF MUX_3inputs IS
+	BEGIN
+		output &lt;= enter1 WHEN selector = &quot;00&quot; ELSE
+			enter2 WHEN selector = &quot;01&quot; ELSE
+			enter3;
+
+	END MUX_logic;
+--------------------------------------------------------------------------------</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>output:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="1740" y="2380"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>ALU</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>A:32,B:32,selector:3</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY ALU IS
+	PORT(
+		A, B : IN STD_LOGIC_VECTOR(31 downto 0);
+		selector : IN STD_LOGIC_VECTOR(2 downto 0);
+		Result : OUT STD_LOGIC_VECTOR(31 downto 0)
+	);
+END ALU;
+
+ARCHITECTURE ALU_logic OF ALU IS
+
+	signal B_eff    : STD_LOGIC_VECTOR(31 downto 0);
+
+	constant allZero : std_logic_vector(31 downto 0) := (others =&gt; &apos;0&apos;);
+	constant allOne : std_logic_vector(31 downto 0) := (others =&gt; &apos;1&apos;);
+
+    	signal Sum_ext  : UNSIGNED(32 downto 0);
+
+    	signal Res_temp : STD_LOGIC_VECTOR(31 downto 0);
+	signal and_temp : STD_LOGIC_VECTOR(31 downto 0);
+	signal or_temp : STD_LOGIC_VECTOR(31 downto 0);
+	signal xor_temp : STD_LOGIC_VECTOR(31 downto 0);
+
+    	signal Cin_vec  : UNSIGNED(32 downto 0);
+
+	BEGIN
+		and_temp &lt;= A AND B;
+		or_temp &lt;= A OR B;
+		xor_temp &lt;= A XOR B;
+
+------------------------------------
+
+    B_eff &lt;= (B xor allOne) WHEN (selector = &quot;01&quot;) ELSE
+		B;
+
+    Cin_vec &lt;= unsigned(allZero &amp; selector(0));
+
+    Sum_ext &lt;= unsigned(&apos;0&apos; &amp; A) + unsigned(&apos;0&apos; &amp; B_eff) + Cin_vec;
+
+    Res_temp &lt;= std_logic_vector(Sum_ext(31 downto 0));
+
+    Result &lt;= and_temp WHEN (selector = &quot;010&quot;) ELSE
+		or_temp WHEN (selector = &quot;011&quot;) ELSE
+		xor_temp WHEN (selector = &quot;100&quot;) ELSE
+		Res_temp;
+
+	END ALU_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>Result:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="2080" y="2160"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>pipelineRegEXMEM</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>instruction:32,RegWrite,MemToReg,memRead,memWrite,ALU:32,Op2:32,CLK,RESET</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY pipelineRegEXMEM IS
+	PORT(
+		instruction : IN STD_LOGIC_VECTOR(31 downto 0);
+
+		RegWrite : IN STD_LOGIC;
+		MemToReg : IN STD_LOGIC;
+
+		memRead : IN STD_LOGIC;
+		memWrite : IN STD_LOGIC;
+
+		ALU : IN STD_LOGIC_VECTOR(31 downto 0);
+		Op2 : IN STD_LOGIC_VECTOR(31 downto 0);
+		CLK : IN STD_LOGIC;
+		RESET : IN STD_LOGIC;
+
+		instructionOutput : OUT STD_LOGIC_VECTOR(31 downto 0);
+		
+		RegWriteOut : OUT STD_LOGIC;
+		MemToRegOut : OUT STD_LOGIC;
+		
+		memReadOut : OUT STD_LOGIC;
+		memWriteOut : OUT STD_LOGIC;
+	
+		ALUOut : OUT STD_LOGIC_VECTOR(31 downto 0);
+		Op2Out : OUT STD_LOGIC_VECTOR(31 downto 0)
+	);
+END pipelineRegEXMEM;
+
+ARCHITECTURE pipelineRegMEMWB_logic OF pipelineRegEXMEM IS
+	BEGIN
+	
+		PROCESS(CLK, RESET)
+			BEGIN
+				IF RESET = &apos;1&apos; THEN
+					instructionOutput &lt;= X&quot;00000000&quot;;
+					RegWriteOut &lt;= &apos;0&apos;;
+					memToRegOut &lt;= &apos;0&apos;;
+					MemWriteOut &lt;= &apos;0&apos;;
+					MemReadOut &lt;= &apos;0&apos;;
+					ALUOut &lt;= X&quot;00000000&quot;;
+					Op2Out &lt;= X&quot;00000000&quot;;
+				ELSIF RISING_EDGE(CLK) THEN
+					instructionOutput &lt;= instruction;
+
+					RegWriteOut &lt;= RegWrite;
+					memToRegOut &lt;= memToReg;
+
+					MemWriteOut &lt;= MemWrite;
+					MemReadOut &lt;= MemRead;
+					ALUOut &lt;= ALU;
+					Op2Out &lt;= Op2;
+					
+				ELSE
+					instructionOutput &lt;= instructionOutput;
+					RegWriteOut &lt;= RegWriteOut;
+					memToRegOut &lt;= memToRegOut;
+
+					MemWriteOut &lt;= MemWriteOut;
+					MemReadOut &lt;= MemReadOut;
+					ALUOut &lt;= ALUOut;
+					Op2Out &lt;= Op2Out;
+					
+				END IF;
+		END PROCESS;
+
+	END pipelineRegMEMWB_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>instructionOutput:32,RegWriteOut,MemToRegOut,memReadOut,memWriteOut,ALUOut:32,Op2Out:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="2280" y="2260"/>
+    </visualElement>
+    <visualElement>
+      <elementName>RAMDualPort</elementName>
+      <elementAttributes>
+        <entry>
+          <string>AddrBits</string>
+          <int>12</int>
+        </entry>
+        <entry>
+          <string>isProgramMemory</string>
+          <boolean>true</boolean>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>Memory</string>
+        </entry>
+        <entry>
+          <string>Bits</string>
+          <int>32</int>
+        </entry>
+        <entry>
+          <string>intFormat</string>
+          <intFormat>hex</intFormat>
+        </entry>
+      </elementAttributes>
+      <pos x="2640" y="2300"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>pipelineRegMEMWB</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>instruction:32,MemInstruction:32,RegWrite,MemToReg,ALU:32,CLK,RESET</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY pipelineRegMEMWB IS
+	PORT(
+		instruction : IN STD_LOGIC_VECTOR(31 downto 0);
+		MemInstruction : IN STD_LOGIC_VECTOR(31 downto 0);
+
+		RegWrite : IN STD_LOGIC;
+		MemToReg : IN STD_LOGIC;
+
+		ALU : IN STD_LOGIC_VECTOR(31 downto 0);
+		CLK : IN STD_LOGIC;
+		RESET : IN STD_LOGIC;
+
+		instructionOutput : OUT STD_LOGIC_VECTOR(31 downto 0);
+		MemInstructionOut : OUT STD_LOGIC_VECTOR(31 downto 0);
+		
+		RegWriteOut : OUT STD_LOGIC;
+		MemToRegOut : OUT STD_LOGIC;
+	
+		ALUOut : OUT STD_LOGIC_VECTOR(31 downto 0)
+	);
+END pipelineRegMEMWB;
+
+ARCHITECTURE pipelineRegMEMWB_logic OF pipelineRegMEMWB IS
+	BEGIN
+	
+		PROCESS(CLK, RESET)
+			BEGIN
+				IF RESET = &apos;1&apos; THEN
+					instructionOutput &lt;= X&quot;00000000&quot;;
+					MeminstructionOut &lt;= X&quot;00000000&quot;;
+					RegWriteOut &lt;= &apos;0&apos;;
+					memToRegOut &lt;= &apos;0&apos;;
+					ALUOut &lt;= X&quot;00000000&quot;;
+				ELSIF RISING_EDGE(CLK) THEN
+					instructionOutput &lt;= instruction;
+					MeminstructionOut &lt;= Meminstruction;
+
+					RegWriteOut &lt;= RegWrite;
+					memToRegOut &lt;= memToReg;
+
+					ALUOut &lt;= ALU;
+					
+				ELSE
+					instructionOutput &lt;= instructionOutput;
+					MeminstructionOut &lt;= MeminstructionOut;
+					RegWriteOut &lt;= RegWriteOut;
+					memToRegOut &lt;= memToRegOut;
+
+					ALUOut &lt;= ALUOut;
+					
+				END IF;
+		END PROCESS;
+
+	END pipelineRegMEMWB_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>instructionOutput:32,MemInstructionOut:32,RegWriteOut,MemToRegOut,ALUOut:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="2940" y="2280"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>MUX_2inputs</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>enter1:32,enter2:32,selector</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY MUX_2inputs IS
+	PORT(
+		enter1, enter2 : IN STD_LOGIC_VECTOR (31 downto 0);
+		selector : IN STD_LOGIC;
+		output : OUT STD_LOGIC_VECTOR (31 downto 0)
+	);
+END MUX_2inputs;
+
+ARCHITECTURE MUX_logic OF MUX_2inputs IS
+	BEGIN
+		output &lt;= enter1 WHEN selector = &apos;0&apos; ELSE
+			enter2;
+
+	END MUX_logic;
+--------------------------------------------------------------------------------</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>output:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="3140" y="2300"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>MUX_2inputs</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>enter1:32,enter2:32,selector</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY MUX_2inputs IS
+	PORT(
+		enter1, enter2 : IN STD_LOGIC_VECTOR (31 downto 0);
+		selector : IN STD_LOGIC;
+		output : OUT STD_LOGIC_VECTOR (31 downto 0)
+	);
+END MUX_2inputs;
+
+ARCHITECTURE MUX_logic OF MUX_2inputs IS
+	BEGIN
+		output &lt;= enter1 WHEN selector = &apos;0&apos; ELSE
+			enter2;
+
+	END MUX_logic;
+--------------------------------------------------------------------------------</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>output:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="-300" y="2400"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>Add</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>A:32,B:32</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY Add IS
+	PORT(
+		A, B: IN STD_LOGIC_VECTOR(31 downto 0);
+		Result : OUT STD_LOGIC_VECTOR(31 downto 0)
+	);
+END Add;
+
+ARCHITECTURE Add_logic OF Add IS
+	BEGIN
+    		Result &lt;= std_logic_vector(unsigned(A) + unsigned(B));
+
+	END Add_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>Result:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="-40" y="2200"/>
+    </visualElement>
+    <visualElement>
+      <elementName>In</elementName>
+      <elementAttributes>
+        <entry>
+          <string>Bits</string>
+          <int>32</int>
+        </entry>
+      </elementAttributes>
+      <pos x="-120" y="2240"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>PCAddress</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>A:32,B:32,C:32,instruction:32</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY PCAddress IS
+	PORT(
+		A, B, C: IN STD_LOGIC_VECTOR(31 downto 0);
+		instruction : IN STD_LOGIC_VECTOR(31 downto 0);
+		Result : OUT STD_LOGIC_VECTOR(31 downto 0)
+	);
+END PCAddress;
+
+ARCHITECTURE PCAddress_logic OF PCAddress IS
+	BEGIN
+		
+    		Result &lt;= std_logic_vector(unsigned(C) + unsigned(B)) WHEN 
+			(instruction(6 downto 0) = &quot;1100111&quot;) ELSE
+			std_logic_vector(unsigned(A) + unsigned(B));
+
+	END PCAddress_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>Result:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="820" y="2040"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>output_control</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>instruction:32</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY output_control IS
+	PORT(
+		instruction : IN STD_LOGIC_VECTOR(31 downto 0);
+		MemtoReg : OUT STD_LOGIC;
+		MemWrite : OUT STD_LOGIC;
+		MemRead : OUT STD_LOGIC;
+		Branch : OUT STD_LOGIC;
+		ALUOp : OUT STD_LOGIC;
+		ALUSrcB : OUT STD_LOGIC_VECTOR (1 downto 0);
+		ALUSrcA : OUT STD_LOGIC_VECTOR (1 downto 0);
+		RegWrite : OUT STD_LOGIC
+	);
+END output_control;
+
+ARCHITECTURE output_control_logic OF output_control IS
+
+	CONSTANT opAritmetica : STD_LOGIC_VECTOR(6 downto 0) := &quot;0110011&quot;;
+	CONSTANT LW : STD_LOGIC_VECTOR(6 downto 0) := &quot;0000011&quot;;
+	CONSTANT SW : STD_LOGIC_VECTOR(6 downto 0) := &quot;0100011&quot;;
+	CONSTANT beq : STD_LOGIC_VECTOR(6 downto 0) := &quot;1100011&quot;;
+	CONSTANT arit_im : STD_LOGIC_VECTOR(6 downto 0) := &quot;0010011&quot;;
+	CONSTANT auipc : STD_LOGIC_VECTOR(6 downto 0) := &quot;0010111&quot;;
+	CONSTANT lui : STD_LOGIC_VECTOR(6 downto 0) := &quot;0110111&quot;;
+	CONSTANT jal : STD_LOGIC_VECTOR(6 downto 0) := &quot;1101111&quot;;
+	CONSTANT jalr : STD_LOGIC_VECTOR(6 downto 0) := &quot;1100111&quot;;
+	SIGNAL opcode : STD_LOGIC_VECTOR(6 downto 0);
+	BEGIN
+		opcode &lt;= instruction(6 downto 0);
+		PROCESS(opcode, instruction)
+		BEGIN
+		CASE Opcode IS
+            		WHEN opAritmetica =&gt;
+                		ALUSrcB &lt;= &quot;00&quot;; ALUSrcA &lt;= &quot;00&quot;; ALUOp &lt;=  &apos;1&apos;; MemRead &lt;= &apos;0&apos;; MemWrite &lt;= &apos;0&apos;; Branch &lt;= &apos;0&apos;; RegWrite &lt;= &apos;1&apos;; MemtoReg &lt;= &apos;0&apos;;
+
+            		WHEN LW =&gt;
+                		ALUSrcB &lt;= &quot;01&quot;; ALUSrcA &lt;= &quot;00&quot;; ALUOp &lt;= &apos;0&apos;; MemRead &lt;= &apos;1&apos;; MemWrite &lt;= &apos;0&apos;; Branch &lt;= &apos;0&apos;; RegWrite &lt;= &apos;1&apos;; MemtoReg &lt;= &apos;1&apos;;
+
+            		WHEN SW =&gt;
+                		ALUSrcB &lt;= &quot;01&quot;; ALUSrcA &lt;= &quot;00&quot;; ALUOp &lt;= &apos;0&apos;; MemRead &lt;= &apos;0&apos;; MemWrite &lt;= &apos;1&apos;; Branch &lt;= &apos;0&apos;; RegWrite &lt;= &apos;0&apos;; MemtoReg &lt;= &apos;0&apos;;
+
+            		WHEN beq =&gt;
+                		ALUSrcB &lt;= &quot;00&quot;; ALUSrcA &lt;= &quot;00&quot;; ALUOp &lt;= &apos;1&apos;; MemRead &lt;= &apos;0&apos;; MemWrite &lt;= &apos;0&apos;; Branch &lt;= &apos;1&apos;; RegWrite &lt;= &apos;0&apos;; MemtoReg &lt;= &apos;0&apos;;
+
+			WHEN arit_im =&gt;
+				IF(instruction /= x&quot;00000013&quot;) THEN
+					ALUSrcB &lt;= &quot;01&quot;; ALUSrcA &lt;= &quot;00&quot;; ALUOp &lt;= &apos;1&apos;; MemRead &lt;= &apos;0&apos;; MemWrite &lt;= &apos;0&apos;; Branch &lt;= &apos;0&apos;; RegWrite &lt;= &apos;1&apos;; MemtoReg &lt;= &apos;0&apos;;
+				ELSE
+					ALUSrcB &lt;= &quot;00&quot;; ALUSrcA &lt;= &quot;00&quot;; ALUOp &lt;= &apos;0&apos;; MemRead &lt;= &apos;0&apos;; MemWrite &lt;= &apos;0&apos;; Branch &lt;= &apos;0&apos;; RegWrite &lt;= &apos;0&apos;; MemtoReg &lt;= &apos;0&apos;;
+				END IF;
+			WHEN auipc =&gt;
+				ALUSrcB &lt;= &quot;01&quot;; ALUSrcA &lt;= &quot;01&quot;; ALUOp &lt;= &apos;0&apos;; MemRead &lt;= &apos;0&apos;; MemWrite &lt;= &apos;0&apos;; Branch &lt;= &apos;0&apos;; RegWrite &lt;= &apos;1&apos;; MemtoReg &lt;= &apos;0&apos;;
+			WHEN lui =&gt;
+				ALUSrcB &lt;= &quot;01&quot;; ALUSrcA &lt;= &quot;10&quot;; ALUOp &lt;= &apos;0&apos;; MemRead &lt;= &apos;0&apos;; MemWrite &lt;= &apos;0&apos;; Branch &lt;= &apos;0&apos;; RegWrite &lt;= &apos;1&apos;; MemtoReg &lt;= &apos;0&apos;;
+			WHEN jal | jalr =&gt;
+				ALUSrcB &lt;= &quot;10&quot;; ALUSrcA &lt;= &quot;01&quot;; ALUOp &lt;= &apos;0&apos;; MemRead &lt;= &apos;0&apos;; MemWrite &lt;= &apos;0&apos;; Branch &lt;= &apos;1&apos;; RegWrite &lt;= &apos;1&apos;; MemtoReg &lt;= &apos;0&apos;;
+            		WHEN OTHERS =&gt;
+                		ALUSrcB &lt;= &quot;00&quot;; ALUSrcA &lt;= &quot;00&quot;; ALUOp &lt;= &apos;0&apos;; MemRead &lt;= &apos;0&apos;; MemWrite &lt;= &apos;0&apos;; Branch &lt;= &apos;0&apos;; RegWrite &lt;= &apos;0&apos;; MemtoReg &lt;= &apos;0&apos;;
+        		END CASE;
+    		END PROCESS;
+	END output_control_logic;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>MemtoReg,MemWrite,MemRead,Branch,ALUOp,ALUSrcB:2,ALUSrcA:2,RegWrite</string>
+        </entry>
+      </elementAttributes>
+      <pos x="620" y="1720"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>MUX_2inputs_multOUT</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>enter1,enter2,enter3,enter4,enter5,enter6,enter7:2,enter8:2,selector</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY MUX_2inputs_multOUT IS
+	PORT(
+		enter1, enter2, enter3, 
+		enter4 , enter5, enter6 : IN STD_LOGIC;
+		enter7  : IN STD_LOGIC_VECTOR (1 downto 0);
+		enter8  : IN STD_LOGIC_VECTOR (1 downto 0);
+		selector : IN STD_LOGIC;
+		output1, output2, output3,
+		output4, output5, output6 : OUT STD_LOGIC;
+		output7 : OUT STD_LOGIC_VECTOR (1 downto 0);
+		output8 : OUT STD_LOGIC_VECTOR (1 downto 0)
+	);
+END MUX_2inputs_multOUT;
+
+ARCHITECTURE MUX_logic OF MUX_2inputs_multOUT IS
+	BEGIN
+		output1 &lt;= &apos;0&apos; WHEN selector = &apos;1&apos; ELSE
+			enter1;
+		output2 &lt;= &apos;0&apos; WHEN selector = &apos;1&apos; ELSE
+			enter2;
+		output3 &lt;= &apos;0&apos; WHEN selector = &apos;1&apos; ELSE
+			enter3;
+		output4 &lt;= &apos;0&apos; WHEN selector = &apos;1&apos; ELSE
+			enter4;
+		output5 &lt;= &apos;0&apos; WHEN selector = &apos;1&apos; ELSE
+			enter5;
+		output6 &lt;= &apos;0&apos; WHEN selector = &apos;1&apos; ELSE
+			enter6;
+		output7 &lt;= &quot;00&quot; WHEN selector = &apos;1&apos; ELSE
+			enter7;
+		output8 &lt;= &quot;00&quot; WHEN selector = &apos;1&apos; ELSE
+			enter8;
+
+	END MUX_logic;
+--------------------------------------------------------------------------------</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>output1,output2,output3,output4,output5,output6,output7:2,output8:2</string>
+        </entry>
+      </elementAttributes>
+      <pos x="900" y="1720"/>
+    </visualElement>
+    <visualElement>
+      <elementName>And</elementName>
+      <elementAttributes>
+        <entry>
+          <string>rotation</string>
+          <rotation rotation="2"/>
+        </entry>
+        <entry>
+          <string>wideShape</string>
+          <boolean>true</boolean>
+        </entry>
+      </elementAttributes>
+      <pos x="740" y="1580"/>
+    </visualElement>
+    <visualElement>
+      <elementName>VDD</elementName>
+      <elementAttributes/>
+      <pos x="220" y="2520"/>
+    </visualElement>
+    <visualElement>
+      <elementName>Ground</elementName>
+      <elementAttributes/>
+      <pos x="140" y="2420"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>ALU_control</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>instruction:32,ALUOp</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY ALU_control IS
+	PORT(
+		instruction : IN  STD_LOGIC_VECTOR(31 downto 0);
+		ALUOp  : IN STD_LOGIC;
+		selector : OUT STD_LOGIC_VECTOR(2 downto 0);
+		mode : OUT STD_LOGIC_VECTOR(1 downto 0);
+		Vec_Size : OUT STD_LOGIC_VECTOR(1 downto 0);
+		IsVec : OUT STD_LOGIC;
+		auipc : OUT STD_LOGIC
+	);
+END ALU_control;
+
+ARCHITECTURE behavioral OF ALU_control IS
+	SIGNAL opcode : STD_LOGIC_VECTOR(6 downto 0);
+	SIGNAL funct3 : STD_LOGIC_VECTOR(14 downto 12);
+	SIGNAL funct7 : STD_LOGIC_VECTOR(31 downto 25);
+	SIGNAL funct7_nosel : STD_LOGIC_VECTOR(31 downto 27);
+BEGIN
+
+	opcode &lt;= instruction(6 downto 0);
+	funct3 &lt;= instruction(14 downto 12);
+	funct7 &lt;= instruction(31 downto 25);
+	funct7_nosel &lt;= instruction(31 downto 27);
+
+	PROCESS(ALUOp, opcode, funct3, funct7)
+		BEGIN
+			selector &lt;= &quot;000&quot;;
+			IF(ALUOp = &apos;0&apos;) THEN
+				IF(opcode = &quot;0010111&quot;) THEN
+					IsVec &lt;= &apos;1&apos;;
+					mode &lt;= &quot;00&quot;;
+					auipc &lt;= &apos;1&apos;;
+					selector &lt;= &quot;000&quot;;
+					Vec_Size &lt;= instruction(31 downto 30);
+				ELSE
+					Vec_Size &lt;= &quot;00&quot;;
+					selector &lt;= &quot;000&quot;;
+					IsVec &lt;= &apos;0&apos;;
+					auipc &lt;= &apos;0&apos;;
+				END IF;
+			ELSIF(ALUOp = &apos;1&apos; OR opcode = &quot;1100011&quot;) THEN
+				Vec_Size &lt;= &quot;00&quot;;
+				selector &lt;= &quot;001&quot;;
+				IsVec &lt;= &apos;0&apos;;
+				auipc &lt;= &apos;0&apos;;
+			ELSE
+					IF(opcode = &quot;0110011&quot;) THEN
+						Vec_Size &lt;= instruction(26 downto 25);
+					ELSE
+						Vec_Size &lt;= instruction(31 downto 30);
+					END IF;
+					mode &lt;= &quot;00&quot;;
+					IF((opcode = &quot;0110011&quot; AND funct7_nosel = &quot;00000&quot;) OR opcode = &quot;0010011&quot;) THEN
+						IF(funct3 = &quot;000&quot;) THEN
+							IsVec &lt;= &apos;1&apos;;
+							selector &lt;= &quot;000&quot;;
+						ELSIF(funct3 = &quot;111&quot;) THEN
+							IsVec &lt;= &apos;0&apos;;
+							selector &lt;= &quot;010&quot;;
+						ELSIF(funct3 = &quot;110&quot;) THEN
+							IsVec &lt;= &apos;0&apos;;
+							selector &lt;= &quot;011&quot;;
+						ELSIF(funct3 = &quot;100&quot;) THEN
+							IsVec &lt;= &apos;0&apos;;
+							selector &lt;= &quot;100&quot;;
+						ELSIF(funct3 = &quot;001&quot;) THEN
+							IsVec &lt;= &apos;1&apos;;
+							mode &lt;= &quot;10&quot;;
+							selector &lt;= &quot;101&quot;;
+						ELSIF(funct3 = &quot;101&quot;) THEN
+							IsVec &lt;= &apos;1&apos;;
+							mode &lt;= &quot;11&quot;;
+							selector &lt;= &quot;110&quot;;
+						END IF;
+						auipc &lt;= &apos;0&apos;;
+					ELSIF(funct7_nosel = &quot;01000&quot;) THEN
+						IsVec &lt;= &apos;1&apos;;
+						mode &lt;= &quot;01&quot;;
+						selector &lt;= &quot;001&quot;;
+						auipc &lt;= &apos;0&apos;;
+					END IF;
+			END IF;
+		END PROCESS;
+END behavioral;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>selector:3,mode:2,Vec_Size:2,IsVec,auipc</string>
+        </entry>
+      </elementAttributes>
+      <pos x="1880" y="2440"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>Forwarding</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>IDEXInstruction:32,EXMEMInstruction:32,EXMEMRegWrite,MEMWBInstruction:32,MEMWBRegWrite</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY Forwarding IS
+	PORT(
+		IDEXInstruction : IN STD_LOGIC_VECTOR(31 downto 0);
+		EXMEMInstruction : IN STD_LOGIC_VECTOR(31 downto 0);
+		EXMEMRegWrite : IN STD_LOGIC;
+		MEMWBInstruction : IN STD_LOGIC_VECTOR(31 downto 0);
+		MEMWBRegWrite : IN STD_LOGIC;
+		ForwardA : OUT STD_LOGIC_VECTOR(1 downto 0);
+		ForwardB : OUT STD_LOGIC_VECTOR(1 downto 0)
+	);
+END Forwarding;
+
+ARCHITECTURE behavioral OF Forwarding IS
+	SIGNAL Rs1 : STD_LOGIC_VECTOR(4 downto 0);
+	SIGNAL Rs2 : STD_LOGIC_VECTOR(4 downto 0);
+	SIGNAL RdMEMWB : STD_LOGIC_VECTOR(4 downto 0);
+	SIGNAL RdEXMEM : STD_LOGIC_VECTOR(4 downto 0);
+BEGIN
+	Rs1 &lt;= IDEXInstruction(19 downto 15);
+	Rs2 &lt;= IDEXInstruction(24 downto 20);
+	RdMEMWB &lt;= MEMWBInstruction(11 downto 7);
+	RdEXMEM &lt;= EXMEMInstruction(11 downto 7);
+
+	PROCESS(Rs1,
+    Rs2,
+    RdMEMWB,
+    RdEXMEM,
+    EXMEMRegWrite,
+    MEMWBRegWrite)
+	BEGIN
+		IF (EXMEMRegWrite = &apos;1&apos;) AND (RdEXMEM /= &quot;00000&quot;) AND (RdEXMEM = Rs1) THEN
+    			ForwardA &lt;= &quot;10&quot;;
+		ELSIF (MEMWBRegWrite = &apos;1&apos;) AND (RdMEMWB /= &quot;00000&quot;) 
+   		AND NOT (EXMEMRegWrite = &apos;1&apos; AND RdEXMEM /= &quot;00000&quot; AND RdEXMEM = Rs1)
+   		AND (RdMEMWB = Rs1) THEN
+    			ForwardA &lt;= &quot;01&quot;;
+		ELSE
+			ForwardA &lt;= &quot;00&quot;;
+		END IF;
+
+		IF (EXMEMRegWrite = &apos;1&apos;) AND (RdEXMEM /= &quot;00000&quot;) AND (RdEXMEM = Rs2) THEN
+    			ForwardB &lt;= &quot;10&quot;;
+		ELSIF (MEMWBRegWrite = &apos;1&apos;) AND (RdMEMWB /= &quot;00000&quot;) 
+   		AND NOT (EXMEMRegWrite = &apos;1&apos; AND RdEXMEM /= &quot;00000&quot; AND RdEXMEM = Rs2)
+   		AND (RdMEMWB = Rs2) THEN
+    			ForwardB &lt;= &quot;01&quot;;
+		ELSE
+			ForwardB &lt;= &quot;00&quot;;
+		END IF;
+		
+	END PROCESS;
+END behavioral;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>ForwardA:2,ForwardB:2</string>
+        </entry>
+      </elementAttributes>
+      <pos x="1520" y="2820"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>HazardDetectionUnit</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>IF_ID_Instruction:32,Branch_ID,ID_EX_MemRead,ID_EX_RegWrite,ID_EX_Instruction:32,EX_MEM_MemRead,EX_MEM_RegWrite,EX_MEM_Instruction:32</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.numeric_std.all;
+
+ENTITY HazardDetectionUnit IS
+	PORT(
+		IF_ID_Instruction : IN STD_LOGIC_VECTOR(31 downto 0);
+		
+		Branch_ID         : IN STD_LOGIC;
+		
+		ID_EX_MemRead     : IN STD_LOGIC;
+		ID_EX_RegWrite    : IN STD_LOGIC;
+		ID_EX_Instruction  : IN STD_LOGIC_VECTOR(31 downto 0);
+
+		EX_MEM_MemRead     : IN STD_LOGIC;
+		EX_MEM_RegWrite    : IN STD_LOGIC;
+		EX_MEM_Instruction  : IN STD_LOGIC_VECTOR(31 downto 0);
+		
+		PCWrite           : OUT STD_LOGIC;
+		IF_ID_Write       : OUT STD_LOGIC;
+		ControlMux        : OUT STD_LOGIC
+	);
+END HazardDetectionUnit;
+
+ARCHITECTURE behavioral OF HazardDetectionUnit IS
+	SIGNAL ID_EX_RegisterRd : STD_LOGIC_VECTOR(4 downto 0);
+	SIGNAL EX_MEM_RegisterRd : STD_LOGIC_VECTOR(4 downto 0);
+	SIGNAL IF_ID_Rs1 : STD_LOGIC_VECTOR(4 downto 0);
+	SIGNAL IF_ID_Rs2 : STD_LOGIC_VECTOR(4 downto 0);
+	SIGNAL IF_ID_opcode : STD_LOGIC_VECTOR(6 downto 0);
+BEGIN
+	ID_EX_RegisterRd &lt;= ID_EX_Instruction(11 downto 7);
+	EX_MEM_RegisterRd &lt;= EX_MEM_Instruction(11 downto 7);
+	IF_ID_Rs1 &lt;= IF_ID_Instruction(19 downto 15);
+	IF_ID_Rs2 &lt;= IF_ID_Instruction(24 downto 20);
+	IF_ID_opcode &lt;= IF_ID_Instruction(6 downto 0);
+	
+	PROCESS(IF_ID_Rs1, IF_ID_Rs2, Branch_ID,
+	        ID_EX_MemRead, ID_EX_RegWrite, ID_EX_RegisterRd, EX_MEM_RegWrite, EX_MEM_RegisterRd)
+		
+		VARIABLE stall_load_use : BOOLEAN;
+		VARIABLE stall_branch   : BOOLEAN;
+		
+	BEGIN
+		stall_load_use := ((ID_EX_MemRead = &apos;1&apos;) AND 
+		                  (ID_EX_RegisterRd /= &quot;00000&quot;) AND 
+		                  ((ID_EX_RegisterRd = IF_ID_Rs1) OR (ID_EX_RegisterRd = IF_ID_Rs2)));
+
+		stall_branch := ((Branch_ID = &apos;1&apos;) AND 
+			((ID_EX_RegWrite = &apos;1&apos;) AND (ID_EX_RegisterRd /= &quot;00000&quot;) AND 
+			 ((ID_EX_RegisterRd = IF_ID_Rs1) OR (ID_EX_RegisterRd = IF_ID_Rs2))))
+			OR 
+			((Branch_ID = &apos;1&apos;) AND
+			((EX_MEM_RegWrite = &apos;1&apos;) AND (EX_MEM_RegisterRd /= &quot;00000&quot;) AND 
+			 ((EX_MEM_RegisterRd = IF_ID_Rs1) OR (EX_MEM_RegisterRd = IF_ID_Rs2))));
+
+		IF IF_ID_opcode = &quot;1101111&quot; THEN
+			PCWrite     &lt;= &apos;1&apos;;
+			IF_ID_Write &lt;= &apos;0&apos;;
+			ControlMux  &lt;= &apos;0&apos;; 
+		ELSIF stall_load_use OR stall_branch THEN
+			PCWrite     &lt;= &apos;0&apos;; -- Congela o Program Counter (PC)
+			IF_ID_Write &lt;= &apos;0&apos;; -- Congela o Registrador IF/ID
+			ControlMux  &lt;= &apos;1&apos;; -- Injeta Bolha/NOP no registrador ID/EX
+		ELSE
+			PCWrite     &lt;= &apos;1&apos;; -- Fluxo normal de execução
+			IF_ID_Write &lt;= &apos;1&apos;;
+			ControlMux  &lt;= &apos;0&apos;;
+		END IF;
+		
+	END PROCESS;
+END behavioral;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>PCWrite,IF_ID_Write,ControlMux</string>
+        </entry>
+      </elementAttributes>
+      <pos x="1660" y="1660"/>
+    </visualElement>
+    <visualElement>
+      <elementName>In</elementName>
+      <elementAttributes/>
+      <pos x="-220" y="2640"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>splitter</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>address_in:32</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY splitter IS
+	PORT(
+		address_in : IN  STD_LOGIC_VECTOR(31 downto 0);
+		address_out : OUT STD_LOGIC_VECTOR(11 downto 0)
+	);
+END splitter;
+
+ARCHITECTURE behavioral OF splitter IS
+BEGIN
+	address_out &lt;= address_in(13 downto 2);
+END behavioral;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>address_out:12</string>
+        </entry>
+      </elementAttributes>
+      <pos x="100" y="2380"/>
+    </visualElement>
+    <visualElement>
+      <elementName>In</elementName>
+      <elementAttributes>
+        <entry>
+          <string>Bits</string>
+          <int>32</int>
+        </entry>
+      </elementAttributes>
+      <pos x="100" y="2440"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>splitter</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>address_in:32</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY splitter IS
+	PORT(
+		address_in : IN  STD_LOGIC_VECTOR(31 downto 0);
+		address_out : OUT STD_LOGIC_VECTOR(11 downto 0)
+	);
+END splitter;
+
+ARCHITECTURE behavioral OF splitter IS
+BEGIN
+	address_out &lt;= address_in(13 downto 2);
+END behavioral;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>address_out:12</string>
+        </entry>
+      </elementAttributes>
+      <pos x="2540" y="2300"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>MUX_2inputs</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>enter1:32,enter2:32,selector:2</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY MUX_2inputs IS
+	PORT(
+		enter1, enter2 : IN STD_LOGIC_VECTOR (31 downto 0);
+		selector : IN STD_LOGIC_VECTOR(1 downto 0);
+		output : OUT STD_LOGIC_VECTOR (31 downto 0)
+	);
+END MUX_2inputs;
+
+ARCHITECTURE MUX_logic OF MUX_2inputs IS
+	BEGIN
+		output &lt;= enter1 WHEN selector = &quot;00&quot; ELSE
+			enter2 WHEN selector = &quot;01&quot; ELSE
+			&quot;00000000000000000000000000000100&quot;;
+
+	END MUX_logic;
+--------------------------------------------------------------------------------</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>output:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="1900" y="2220"/>
+    </visualElement>
+    <visualElement>
+      <elementName>And</elementName>
+      <elementAttributes>
+        <entry>
+          <string>rotation</string>
+          <rotation rotation="2"/>
+        </entry>
+        <entry>
+          <string>wideShape</string>
+          <boolean>true</boolean>
+        </entry>
+      </elementAttributes>
+      <pos x="1220" y="2660"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>MUX_2inputs</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>enter1:32,enter2:32,enter3:32,selector:2</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY MUX_2inputs IS
+	PORT(
+		enter1, enter2, enter3 : IN STD_LOGIC_VECTOR (31 downto 0);
+		selector : IN STD_LOGIC_VECTOR (1 downto 0);
+		output : OUT STD_LOGIC_VECTOR (31 downto 0)
+	);
+END MUX_2inputs;
+
+ARCHITECTURE MUX_logic OF MUX_2inputs IS
+	BEGIN
+		output &lt;= enter1 WHEN selector = &quot;00&quot; ELSE
+			enter2 WHEN selector = &quot;01&quot; ELSE
+			enter3;
+
+	END MUX_logic;
+--------------------------------------------------------------------------------</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>output:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="1940" y="2320"/>
+    </visualElement>
+    <visualElement>
+      <elementName>In</elementName>
+      <elementAttributes>
+        <entry>
+          <string>Bits</string>
+          <int>32</int>
+        </entry>
+      </elementAttributes>
+      <pos x="1840" y="2380"/>
+    </visualElement>
+    <visualElement>
+      <elementName>In</elementName>
+      <elementAttributes/>
+      <pos x="-240" y="2960"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>cla_32bit_top</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>A:32,B:32,mode:2,vecSize_i:2,auipc</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+
+entity cla_32bit_top is
+    Port (
+        A, B : in  STD_LOGIC_VECTOR(31 downto 0);
+        mode   : in  STD_LOGIC_VECTOR(1 downto 0);
+        vecSize_i : in STD_LOGIC_VECTOR(1 downto 0);
+	auipc : in STD_LOGIC;
+        S_o      : out STD_LOGIC_VECTOR(31 downto 0)
+    );
+end cla_32bit_top;
+
+architecture Structural of cla_32bit_top is
+
+    component cla_4bit_block is
+        Port (
+            A, B : in  STD_LOGIC_VECTOR(3 downto 0);
+            Cin  : in  STD_LOGIC;
+            S    : out STD_LOGIC_VECTOR(3 downto 0);
+            PG   : out STD_LOGIC;
+            GG   : out STD_LOGIC
+        );
+    end component;
+
+	signal ShiftLeft  : STD_LOGIC_VECTOR(31 downto 0);
+	signal ShiftRight : STD_LOGIC_VECTOR(31 downto 0);
+    signal B_eff   : STD_LOGIC_VECTOR(31 downto 0);
+    signal C_block : STD_LOGIC_VECTOR(7 downto 0);
+    signal PG_vec  : STD_LOGIC_VECTOR(7 downto 0);
+    signal GG_vec  : STD_LOGIC_VECTOR(7 downto 0);
+    signal temp_S  : STD_LOGIC_VECTOR(31 downto 0);
+	signal A_i : STD_LOGIC_VECTOR(31 downto 0);
+    signal B_i : UNSIGNED(31 downto 0);
+	signal mode_i : STD_LOGIC;
+
+begin
+
+	
+	A_i &lt;= A WHEN (auipc = &apos;0&apos; OR vecSize_i = &quot;11&quot;) ELSE
+		(A(15 downto 0) &amp; A(15 downto 0)) WHEN vecSize_i = &quot;10&quot; ELSE
+		(A(7 downto 0) &amp; A(7 downto 0) &amp; A(7 downto 0) &amp; A(7 downto 0)) WHEN vecSize_i = &quot;01&quot; ELSE
+		(A(3 downto 0) &amp; A(3 downto 0) &amp; A(3 downto 0) &amp; A(3 downto 0) &amp; A(3 downto 0) &amp; A(3 downto 0) &amp; A(3 downto 0) &amp; A(3 downto 0));
+	B_i &lt;= UNSIGNED(B);
+	mode_i &lt;= mode(0);
+
+    B_eff &lt;= B xor (31 downto 0 =&gt; mode_i);
+
+    C_block(0) &lt;= mode_i;
+
+    gen_cla_blocks: for i in 0 to 7 generate
+
+        block_inst : cla_4bit_block
+            port map (
+                A  =&gt; A_i(4*i+3 downto 4*i),
+                B  =&gt; B_eff(4*i+3 downto 4*i),
+                Cin =&gt; C_block(i),
+                S  =&gt; temp_S(4*i+3 downto 4*i),
+                PG =&gt; PG_vec(i),
+                GG =&gt; GG_vec(i)
+            );
+
+    end generate gen_cla_blocks;
+
+    gen_carries: for i in 1 to 7 generate
+
+        C_block(i) &lt;= mode_i
+            when vecSize_i = &quot;00&quot;
+
+        else mode_i
+            when vecSize_i = &quot;01&quot; and (i mod 2 = 0)
+
+        else mode_i
+            when vecSize_i = &quot;10&quot; and (i mod 4 = 0)
+
+        else
+            GG_vec(i-1) or
+            (PG_vec(i-1) and C_block(i-1));
+
+    end generate gen_carries;
+
+
+   
+    -- Deslocamento logico a esquerda
+    process(A_i, B_i, vecSize_i)
+    begin
+        case vecSize_i is
+
+            when &quot;00&quot; =&gt;
+                shiftLeft &lt;=
+                    std_logic_vector(shift_left(unsigned(A_i(31 downto 28)), to_integer(B_i(31 downto 28)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(27 downto 24)), to_integer(B_i(27 downto 24)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(23 downto 20)), to_integer(B_i(23 downto 20)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(19 downto 16)), to_integer(B_i(19 downto 16)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(15 downto 12)), to_integer(B_i(15 downto 12)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(11 downto 8)),  to_integer(B_i(11 downto 8)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(7 downto 4)),   to_integer(B_i(7 downto 4)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(3 downto 0)),   to_integer(B_i(3 downto 0))));
+
+            when &quot;01&quot; =&gt;
+                shiftLeft &lt;=
+                    std_logic_vector(shift_left(unsigned(A_i(31 downto 24)), to_integer(B_i(31 downto 24)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(23 downto 16)), to_integer(B_i(23 downto 16)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(15 downto 8)),  to_integer(B_i(15 downto 8)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(7 downto 0)),   to_integer(B_i(7 downto 0))));
+
+            when &quot;10&quot; =&gt;
+                shiftLeft &lt;=
+                    std_logic_vector(shift_left(unsigned(A_i(31 downto 16)), to_integer(B_i(31 downto 16)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(15 downto 0)),  to_integer(B_i(15 downto 0))));
+
+            when &quot;11&quot; =&gt;
+                shiftLeft &lt;= std_logic_vector(
+                    shift_left(unsigned(A_i), to_integer(B_i))
+                );
+
+            when others =&gt;
+                shiftLeft &lt;= (others =&gt; &apos;0&apos;);
+
+        end case;
+    end process;
+
+
+    process(A_i, B_i, vecSize_i)
+    begin
+        case vecSize_i is
+
+            when &quot;00&quot; =&gt;
+                shiftRight &lt;=
+                    std_logic_vector(shift_right(unsigned(A_i(31 downto 28)), to_integer(B_i(31 downto 28)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(27 downto 24)), to_integer(B_i(27 downto 24)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(23 downto 20)), to_integer(B_i(23 downto 20)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(19 downto 16)), to_integer(B_i(19 downto 16)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(15 downto 12)), to_integer(B_i(15 downto 12)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(11 downto 8)),  to_integer(B_i(11 downto 8)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(7 downto 4)),   to_integer(B_i(7 downto 4)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(3 downto 0)),   to_integer(B_i(3 downto 0))));
+
+            when &quot;01&quot; =&gt;
+                shiftRight &lt;=
+                    std_logic_vector(shift_right(unsigned(A_i(31 downto 24)), to_integer(B_i(31 downto 24)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(23 downto 16)), to_integer(B_i(23 downto 16)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(15 downto 8)),  to_integer(B_i(15 downto 8)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(7 downto 0)),   to_integer(B_i(7 downto 0))));
+
+            when &quot;10&quot; =&gt;
+                shiftRight &lt;=
+                    std_logic_vector(shift_right(unsigned(A_i(31 downto 16)), to_integer(B_i(31 downto 16)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(15 downto 0)),  to_integer(B_i(15 downto 0))));
+
+            when &quot;11&quot; =&gt;
+                shiftRight &lt;= std_logic_vector(
+                    shift_right(unsigned(A_i), to_integer(B_i))
+                );
+
+            when others =&gt;
+                shiftRight &lt;= (others =&gt; &apos;0&apos;);
+
+        end case;
+    end process;
+
+
+
+    S_o &lt;= ShiftLeft WHEN (mode = &quot;10&quot;) ELSE
+	ShiftRight WHEN (mode = &quot;11&quot;) ELSE 
+	temp_S;
+
+end Structural;
+
+----------------------------------------------------------------------
+
+
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity cla_4bit_block is
+    Port (
+        A, B : in  STD_LOGIC_VECTOR(3 downto 0);
+        Cin  : in  STD_LOGIC;
+        S    : out STD_LOGIC_VECTOR(3 downto 0);
+        PG   : out STD_LOGIC;
+        GG   : out STD_LOGIC
+    );
+end cla_4bit_block;
+
+architecture Behavioral of cla_4bit_block is
+
+    signal P : STD_LOGIC_VECTOR(3 downto 0);
+    signal G : STD_LOGIC_VECTOR(3 downto 0);
+    signal C : STD_LOGIC_VECTOR(3 downto 0);
+
+begin
+
+    P &lt;= A xor B;
+    G &lt;= A and B;
+
+    C(0) &lt;= Cin;
+
+    C(1) &lt;= G(0) or
+            (P(0) and Cin);
+
+    C(2) &lt;= G(1) or
+            (P(1) and G(0)) or
+            (P(1) and P(0) and Cin);
+
+    C(3) &lt;= G(2) or
+            (P(2) and G(1)) or
+            (P(2) and P(1) and G(0)) or
+            (P(2) and P(1) and P(0) and Cin);
+
+    S &lt;= P xor C;
+
+    PG &lt;= P(3) and P(2) and P(1) and P(0);
+
+    GG &lt;= G(3) or
+          (P(3) and G(2)) or
+          (P(3) and P(2) and G(1)) or
+          (P(3) and P(2) and P(1) and G(0));
+
+end Behavioral;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>S_o:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="2080" y="2300"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>MUX_2inputs</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>enter1:32,enter2:32,selector</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+
+ENTITY MUX_2inputs IS
+	PORT(
+		enter1, enter2 : IN STD_LOGIC_VECTOR (31 downto 0);
+		selector : IN STD_LOGIC;
+		output : OUT STD_LOGIC_VECTOR (31 downto 0)
+	);
+END MUX_2inputs;
+
+ARCHITECTURE MUX_logic OF MUX_2inputs IS
+	BEGIN
+		output &lt;= enter1 WHEN selector = &apos;0&apos; ELSE
+			enter2;
+
+	END MUX_logic;
+--------------------------------------------------------------------------------</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>output:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="2160" y="2360"/>
+    </visualElement>
+    <visualElement>
+      <elementName>External</elementName>
+      <elementAttributes>
+        <entry>
+          <string>applicationType</string>
+          <appType>GHDL</appType>
+        </entry>
+        <entry>
+          <string>Label</string>
+          <string>cla_32bit_top</string>
+        </entry>
+        <entry>
+          <string>externalInputs</string>
+          <string>A_i:32,B:32,mode:2,vecSize_i:2</string>
+        </entry>
+        <entry>
+          <string>Code</string>
+          <string>library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+
+entity cla_32bit_top is
+    Port (
+        A_i, B : in  STD_LOGIC_VECTOR(31 downto 0);
+        mode   : in  STD_LOGIC_VECTOR(1 downto 0);
+        vecSize_i : in STD_LOGIC_VECTOR(1 downto 0);
+        S_o      : out STD_LOGIC_VECTOR(31 downto 0)
+    );
+end cla_32bit_top;
+
+architecture Structural of cla_32bit_top is
+
+    component cla_4bit_block is
+        Port (
+            A, B : in  STD_LOGIC_VECTOR(3 downto 0);
+            Cin  : in  STD_LOGIC;
+            S    : out STD_LOGIC_VECTOR(3 downto 0);
+            PG   : out STD_LOGIC;
+            GG   : out STD_LOGIC
+        );
+    end component;
+
+	signal ShiftLeft  : STD_LOGIC_VECTOR(31 downto 0);
+	signal ShiftRight : STD_LOGIC_VECTOR(31 downto 0);
+    signal B_eff   : STD_LOGIC_VECTOR(31 downto 0);
+    signal C_block : STD_LOGIC_VECTOR(7 downto 0);
+    signal PG_vec  : STD_LOGIC_VECTOR(7 downto 0);
+    signal GG_vec  : STD_LOGIC_VECTOR(7 downto 0);
+    signal temp_S  : STD_LOGIC_VECTOR(31 downto 0);
+    signal B_i : UNSIGNED(31 downto 0);
+	signal mode_i : STD_LOGIC;
+
+begin
+
+	B_i &lt;= UNSIGNED(B);
+	mode_i &lt;= mode(0);
+
+    B_eff &lt;= B xor (31 downto 0 =&gt; mode_i);
+
+    C_block(0) &lt;= mode_i;
+
+    gen_cla_blocks: for i in 0 to 7 generate
+
+        block_inst : cla_4bit_block
+            port map (
+                A  =&gt; A_i(4*i+3 downto 4*i),
+                B  =&gt; B_eff(4*i+3 downto 4*i),
+                Cin =&gt; C_block(i),
+                S  =&gt; temp_S(4*i+3 downto 4*i),
+                PG =&gt; PG_vec(i),
+                GG =&gt; GG_vec(i)
+            );
+
+    end generate gen_cla_blocks;
+
+    gen_carries: for i in 1 to 7 generate
+
+        C_block(i) &lt;= mode_i
+            when vecSize_i = &quot;00&quot;
+
+        else mode_i
+            when vecSize_i = &quot;01&quot; and (i mod 2 = 0)
+
+        else mode_i
+            when vecSize_i = &quot;10&quot; and (i mod 4 = 0)
+
+        else
+            GG_vec(i-1) or
+            (PG_vec(i-1) and C_block(i-1));
+
+    end generate gen_carries;
+
+
+   
+    -- Deslocamento logico a esquerda
+    process(A_i, B_i, vecSize_i)
+    begin
+        case vecSize_i is
+
+            when &quot;00&quot; =&gt;
+                shiftLeft &lt;=
+                    std_logic_vector(shift_left(unsigned(A_i(31 downto 28)), to_integer(B_i(31 downto 28)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(27 downto 24)), to_integer(B_i(27 downto 24)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(23 downto 20)), to_integer(B_i(23 downto 20)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(19 downto 16)), to_integer(B_i(19 downto 16)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(15 downto 12)), to_integer(B_i(15 downto 12)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(11 downto 8)),  to_integer(B_i(11 downto 8)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(7 downto 4)),   to_integer(B_i(7 downto 4)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(3 downto 0)),   to_integer(B_i(3 downto 0))));
+
+            when &quot;01&quot; =&gt;
+                shiftLeft &lt;=
+                    std_logic_vector(shift_left(unsigned(A_i(31 downto 24)), to_integer(B_i(31 downto 24)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(23 downto 16)), to_integer(B_i(23 downto 16)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(15 downto 8)),  to_integer(B_i(15 downto 8)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(7 downto 0)),   to_integer(B_i(7 downto 0))));
+
+            when &quot;10&quot; =&gt;
+                shiftLeft &lt;=
+                    std_logic_vector(shift_left(unsigned(A_i(31 downto 16)), to_integer(B_i(31 downto 16)))) &amp;
+                    std_logic_vector(shift_left(unsigned(A_i(15 downto 0)),  to_integer(B_i(15 downto 0))));
+
+            when &quot;11&quot; =&gt;
+                shiftLeft &lt;= std_logic_vector(
+                    shift_left(unsigned(A_i), to_integer(B_i))
+                );
+
+            when others =&gt;
+                shiftLeft &lt;= (others =&gt; &apos;0&apos;);
+
+        end case;
+    end process;
+
+
+    process(A_i, B_i, vecSize_i)
+    begin
+        case vecSize_i is
+
+            when &quot;00&quot; =&gt;
+                shiftRight &lt;=
+                    std_logic_vector(shift_right(unsigned(A_i(31 downto 28)), to_integer(B_i(31 downto 28)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(27 downto 24)), to_integer(B_i(27 downto 24)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(23 downto 20)), to_integer(B_i(23 downto 20)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(19 downto 16)), to_integer(B_i(19 downto 16)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(15 downto 12)), to_integer(B_i(15 downto 12)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(11 downto 8)),  to_integer(B_i(11 downto 8)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(7 downto 4)),   to_integer(B_i(7 downto 4)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(3 downto 0)),   to_integer(B_i(3 downto 0))));
+
+            when &quot;01&quot; =&gt;
+                shiftRight &lt;=
+                    std_logic_vector(shift_right(unsigned(A_i(31 downto 24)), to_integer(B_i(31 downto 24)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(23 downto 16)), to_integer(B_i(23 downto 16)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(15 downto 8)),  to_integer(B_i(15 downto 8)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(7 downto 0)),   to_integer(B_i(7 downto 0))));
+
+            when &quot;10&quot; =&gt;
+                shiftRight &lt;=
+                    std_logic_vector(shift_right(unsigned(A_i(31 downto 16)), to_integer(B_i(31 downto 16)))) &amp;
+                    std_logic_vector(shift_right(unsigned(A_i(15 downto 0)),  to_integer(B_i(15 downto 0))));
+
+            when &quot;11&quot; =&gt;
+                shiftRight &lt;= std_logic_vector(
+                    shift_right(unsigned(A_i), to_integer(B_i))
+                );
+
+            when others =&gt;
+                shiftRight &lt;= (others =&gt; &apos;0&apos;);
+
+        end case;
+    end process;
+
+
+
+    S_o &lt;= ShiftLeft WHEN (mode = &quot;10&quot;) ELSE
+	ShiftRight WHEN (mode = &quot;11&quot;) ELSE 
+	temp_S;
+
+end Structural;
+
+----------------------------------------------------------------------
+
+
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity cla_4bit_block is
+    Port (
+        A, B : in  STD_LOGIC_VECTOR(3 downto 0);
+        Cin  : in  STD_LOGIC;
+        S    : out STD_LOGIC_VECTOR(3 downto 0);
+        PG   : out STD_LOGIC;
+        GG   : out STD_LOGIC
+    );
+end cla_4bit_block;
+
+architecture Behavioral of cla_4bit_block is
+
+    signal P : STD_LOGIC_VECTOR(3 downto 0);
+    signal G : STD_LOGIC_VECTOR(3 downto 0);
+    signal C : STD_LOGIC_VECTOR(3 downto 0);
+
+begin
+
+    P &lt;= A xor B;
+    G &lt;= A and B;
+
+    C(0) &lt;= Cin;
+
+    C(1) &lt;= G(0) or
+            (P(0) and Cin);
+
+    C(2) &lt;= G(1) or
+            (P(1) and G(0)) or
+            (P(1) and P(0) and Cin);
+
+    C(3) &lt;= G(2) or
+            (P(2) and G(1)) or
+            (P(2) and P(1) and G(0)) or
+            (P(2) and P(1) and P(0) and Cin);
+
+    S &lt;= P xor C;
+
+    PG &lt;= P(3) and P(2) and P(1) and P(0);
+
+    GG &lt;= G(3) or
+          (P(3) and G(2)) or
+          (P(3) and P(2) and G(1)) or
+          (P(3) and P(2) and P(1) and G(0));
+
+end Behavioral;</string>
+        </entry>
+        <entry>
+          <string>externalOutputs</string>
+          <string>S_o:32</string>
+        </entry>
+      </elementAttributes>
+      <pos x="2640" y="1320"/>
+    </visualElement>
+    <visualElement>
+      <elementName>In</elementName>
+      <elementAttributes>
+        <entry>
+          <string>Bits</string>
+          <int>32</int>
+        </entry>
+      </elementAttributes>
+      <pos x="2540" y="1320"/>
+    </visualElement>
+    <visualElement>
+      <elementName>In</elementName>
+      <elementAttributes>
+        <entry>
+          <string>Bits</string>
+          <int>32</int>
+        </entry>
+      </elementAttributes>
+      <pos x="2540" y="1360"/>
+    </visualElement>
+    <visualElement>
+      <elementName>In</elementName>
+      <elementAttributes>
+        <entry>
+          <string>Bits</string>
+          <int>2</int>
+        </entry>
+      </elementAttributes>
+      <pos x="2540" y="1400"/>
+    </visualElement>
+    <visualElement>
+      <elementName>In</elementName>
+      <elementAttributes>
+        <entry>
+          <string>Bits</string>
+          <int>2</int>
+        </entry>
+      </elementAttributes>
+      <pos x="2540" y="1460"/>
+    </visualElement>
+    <visualElement>
+      <elementName>Out</elementName>
+      <elementAttributes>
+        <entry>
+          <string>Bits</string>
+          <int>32</int>
+        </entry>
+      </elementAttributes>
+      <pos x="2840" y="1360"/>
+    </visualElement>
+  </visualElements>
+  <wires>
+    <wire>
+      <p1 x="720" y="2560"/>
+      <p2 x="1700" y="2560"/>
+    </wire>
+    <wire>
+      <p1 x="440" y="2560"/>
+      <p2 x="620" y="2560"/>
+    </wire>
+    <wire>
+      <p1 x="1700" y="2560"/>
+      <p2 x="3240" y="2560"/>
+    </wire>
+    <wire>
+      <p1 x="660" y="1920"/>
+      <p2 x="1780" y="1920"/>
+    </wire>
+    <wire>
+      <p1 x="1580" y="2820"/>
+      <p2 x="1660" y="2820"/>
+    </wire>
+    <wire>
+      <p1 x="1420" y="2820"/>
+      <p2 x="1520" y="2820"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2180"/>
+      <p2 x="1280" y="2180"/>
+    </wire>
+    <wire>
+      <p1 x="2380" y="2180"/>
+      <p2 x="2480" y="2180"/>
+    </wire>
+    <wire>
+      <p1 x="2020" y="2180"/>
+      <p2 x="2060" y="2180"/>
+    </wire>
+    <wire>
+      <p1 x="2140" y="2180"/>
+      <p2 x="2160" y="2180"/>
+    </wire>
+    <wire>
+      <p1 x="2060" y="2180"/>
+      <p2 x="2080" y="2180"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="1540"/>
+      <p2 x="1100" y="1540"/>
+    </wire>
+    <wire>
+      <p1 x="1940" y="2440"/>
+      <p2 x="2020" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2440"/>
+      <p2 x="760" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="-100" y="2440"/>
+      <p2 x="-80" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1140" y="2440"/>
+      <p2 x="1340" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1680" y="2440"/>
+      <p2 x="1740" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="-380" y="2440"/>
+      <p2 x="-300" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1860" y="2440"/>
+      <p2 x="1880" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="160" y="2440"/>
+      <p2 x="240" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2440"/>
+      <p2 x="1540" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="480" y="2440"/>
+      <p2 x="500" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="2280" y="2440"/>
+      <p2 x="2900" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="820" y="2440"/>
+      <p2 x="860" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="-80" y="2440"/>
+      <p2 x="20" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="20" y="2440"/>
+      <p2 x="40" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="840" y="1800"/>
+      <p2 x="900" y="1800"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="1800"/>
+      <p2 x="820" y="1800"/>
+    </wire>
+    <wire>
+      <p1 x="960" y="1800"/>
+      <p2 x="1020" y="1800"/>
+    </wire>
+    <wire>
+      <p1 x="1620" y="1800"/>
+      <p2 x="1660" y="1800"/>
+    </wire>
+    <wire>
+      <p1 x="1020" y="1800"/>
+      <p2 x="1220" y="1800"/>
+    </wire>
+    <wire>
+      <p1 x="1520" y="2060"/>
+      <p2 x="2180" y="2060"/>
+    </wire>
+    <wire>
+      <p1 x="800" y="2060"/>
+      <p2 x="820" y="2060"/>
+    </wire>
+    <wire>
+      <p1 x="1060" y="2700"/>
+      <p2 x="2280" y="2700"/>
+    </wire>
+    <wire>
+      <p1 x="2560" y="1420"/>
+      <p2 x="2620" y="1420"/>
+    </wire>
+    <wire>
+      <p1 x="3200" y="2320"/>
+      <p2 x="3240" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="1260" y="2320"/>
+      <p2 x="1340" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2320"/>
+      <p2 x="1500" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="2200" y="2320"/>
+      <p2 x="2280" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="2900" y="2320"/>
+      <p2 x="2940" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="2340" y="2320"/>
+      <p2 x="2380" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="3000" y="2320"/>
+      <p2 x="3040" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="3100" y="2320"/>
+      <p2 x="3140" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="1820" y="2320"/>
+      <p2 x="1940" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="2540" y="2320"/>
+      <p2 x="2640" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="2060" y="2320"/>
+      <p2 x="2080" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="1720" y="1680"/>
+      <p2 x="1780" y="1680"/>
+    </wire>
+    <wire>
+      <p1 x="1220" y="1680"/>
+      <p2 x="1660" y="1680"/>
+    </wire>
+    <wire>
+      <p1 x="-240" y="2960"/>
+      <p2 x="-200" y="2960"/>
+    </wire>
+    <wire>
+      <p1 x="700" y="2580"/>
+      <p2 x="1480" y="2580"/>
+    </wire>
+    <wire>
+      <p1 x="160" y="2580"/>
+      <p2 x="460" y="2580"/>
+    </wire>
+    <wire>
+      <p1 x="1480" y="2580"/>
+      <p2 x="3080" y="2580"/>
+    </wire>
+    <wire>
+      <p1 x="460" y="2580"/>
+      <p2 x="640" y="2580"/>
+    </wire>
+    <wire>
+      <p1 x="880" y="1940"/>
+      <p2 x="1740" y="1940"/>
+    </wire>
+    <wire>
+      <p1 x="-380" y="1560"/>
+      <p2 x="660" y="1560"/>
+    </wire>
+    <wire>
+      <p1 x="1580" y="2840"/>
+      <p2 x="1720" y="2840"/>
+    </wire>
+    <wire>
+      <p1 x="1500" y="2840"/>
+      <p2 x="1520" y="2840"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="2200"/>
+      <p2 x="740" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="1460" y="2200"/>
+      <p2 x="1740" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="-80" y="2200"/>
+      <p2 x="-40" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="1880" y="2200"/>
+      <p2 x="1980" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="2320" y="2200"/>
+      <p2 x="2420" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="2040" y="2200"/>
+      <p2 x="2080" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="820" y="2200"/>
+      <p2 x="840" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="920" y="2200"/>
+      <p2 x="1120" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2200"/>
+      <p2 x="760" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="840" y="2200"/>
+      <p2 x="920" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="-220" y="2460"/>
+      <p2 x="-160" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="220" y="2460"/>
+      <p2 x="240" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="2380" y="2460"/>
+      <p2 x="2480" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1720" y="2460"/>
+      <p2 x="1740" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="440" y="2460"/>
+      <p2 x="500" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1480" y="2460"/>
+      <p2 x="1620" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2460"/>
+      <p2 x="1460" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1080" y="2460"/>
+      <p2 x="1300" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1940" y="2460"/>
+      <p2 x="2040" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1840" y="2460"/>
+      <p2 x="1880" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1300" y="2460"/>
+      <p2 x="1340" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="2480" y="2460"/>
+      <p2 x="2620" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="820" y="1820"/>
+      <p2 x="900" y="1820"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="1820"/>
+      <p2 x="800" y="1820"/>
+    </wire>
+    <wire>
+      <p1 x="960" y="1820"/>
+      <p2 x="1200" y="1820"/>
+    </wire>
+    <wire>
+      <p1 x="880" y="2080"/>
+      <p2 x="1000" y="2080"/>
+    </wire>
+    <wire>
+      <p1 x="1500" y="2080"/>
+      <p2 x="2200" y="2080"/>
+    </wire>
+    <wire>
+      <p1 x="20" y="2340"/>
+      <p2 x="380" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="2700" y="2340"/>
+      <p2 x="2720" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="3000" y="2340"/>
+      <p2 x="3140" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="1240" y="2340"/>
+      <p2 x="1340" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2340"/>
+      <p2 x="1520" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="2180" y="2340"/>
+      <p2 x="2280" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="2880" y="2340"/>
+      <p2 x="2940" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="2340" y="2340"/>
+      <p2 x="2640" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="440" y="2340"/>
+      <p2 x="660" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="1640" y="2340"/>
+      <p2 x="1840" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="1880" y="2340"/>
+      <p2 x="1940" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="920" y="2340"/>
+      <p2 x="1040" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="2040" y="2340"/>
+      <p2 x="2080" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="700" y="1700"/>
+      <p2 x="880" y="1700"/>
+    </wire>
+    <wire>
+      <p1 x="1720" y="1700"/>
+      <p2 x="1740" y="1700"/>
+    </wire>
+    <wire>
+      <p1 x="1500" y="1700"/>
+      <p2 x="1660" y="1700"/>
+    </wire>
+    <wire>
+      <p1 x="600" y="1960"/>
+      <p2 x="1340" y="1960"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="2600"/>
+      <p2 x="1820" y="2600"/>
+    </wire>
+    <wire>
+      <p1 x="2540" y="1320"/>
+      <p2 x="2640" y="1320"/>
+    </wire>
+    <wire>
+      <p1 x="1460" y="2860"/>
+      <p2 x="1520" y="2860"/>
+    </wire>
+    <wire>
+      <p1 x="820" y="2220"/>
+      <p2 x="840" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2220"/>
+      <p2 x="1420" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="1700" y="2220"/>
+      <p2 x="1740" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="20" y="2220"/>
+      <p2 x="40" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="1280" y="2220"/>
+      <p2 x="1340" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="700" y="2220"/>
+      <p2 x="760" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="2520" y="2220"/>
+      <p2 x="2860" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="1880" y="2220"/>
+      <p2 x="1900" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="840" y="2220"/>
+      <p2 x="1140" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="1580"/>
+      <p2 x="1020" y="1580"/>
+    </wire>
+    <wire>
+      <p1 x="1560" y="1840"/>
+      <p2 x="2380" y="1840"/>
+    </wire>
+    <wire>
+      <p1 x="800" y="1840"/>
+      <p2 x="900" y="1840"/>
+    </wire>
+    <wire>
+      <p1 x="960" y="1840"/>
+      <p2 x="1180" y="1840"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="1840"/>
+      <p2 x="780" y="1840"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="2480"/>
+      <p2 x="1840" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="460" y="2480"/>
+      <p2 x="500" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="2260" y="2480"/>
+      <p2 x="2600" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="1100" y="2480"/>
+      <p2 x="1340" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="-200" y="2480"/>
+      <p2 x="-160" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="1940" y="2480"/>
+      <p2 x="2060" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="2600" y="2480"/>
+      <p2 x="2920" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="1480" y="2100"/>
+      <p2 x="2220" y="2100"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2100"/>
+      <p2 x="820" y="2100"/>
+    </wire>
+    <wire>
+      <p1 x="-340" y="1460"/>
+      <p2 x="1000" y="1460"/>
+    </wire>
+    <wire>
+      <p1 x="2540" y="1460"/>
+      <p2 x="2560" y="1460"/>
+    </wire>
+    <wire>
+      <p1 x="-200" y="2740"/>
+      <p2 x="440" y="2740"/>
+    </wire>
+    <wire>
+      <p1 x="2860" y="2360"/>
+      <p2 x="2940" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="1220" y="2360"/>
+      <p2 x="1340" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2360"/>
+      <p2 x="1520" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="2600" y="2360"/>
+      <p2 x="2640" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="3000" y="2360"/>
+      <p2 x="3060" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="1640" y="2360"/>
+      <p2 x="1880" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="2340" y="2360"/>
+      <p2 x="2420" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="1000" y="2360"/>
+      <p2 x="1040" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="2220" y="2360"/>
+      <p2 x="2280" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="2060" y="2360"/>
+      <p2 x="2080" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="2420" y="2360"/>
+      <p2 x="2520" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="720" y="1720"/>
+      <p2 x="900" y="1720"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="1720"/>
+      <p2 x="700" y="1720"/>
+    </wire>
+    <wire>
+      <p1 x="960" y="1720"/>
+      <p2 x="1320" y="1720"/>
+    </wire>
+    <wire>
+      <p1 x="600" y="1720"/>
+      <p2 x="620" y="1720"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="1720"/>
+      <p2 x="1660" y="1720"/>
+    </wire>
+    <wire>
+      <p1 x="1220" y="2620"/>
+      <p2 x="1560" y="2620"/>
+    </wire>
+    <wire>
+      <p1 x="2560" y="1340"/>
+      <p2 x="2640" y="1340"/>
+    </wire>
+    <wire>
+      <p1 x="1480" y="2880"/>
+      <p2 x="1520" y="2880"/>
+    </wire>
+    <wire>
+      <p1 x="860" y="2240"/>
+      <p2 x="1340" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="1800" y="2240"/>
+      <p2 x="1820" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="-120" y="2240"/>
+      <p2 x="-40" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="2380" y="2240"/>
+      <p2 x="2880" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="640" y="2240"/>
+      <p2 x="760" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2240"/>
+      <p2 x="1640" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="1840" y="2240"/>
+      <p2 x="1900" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="1960" y="2240"/>
+      <p2 x="2020" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="640" y="2500"/>
+      <p2 x="1080" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="1460" y="2500"/>
+      <p2 x="1640" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2500"/>
+      <p2 x="1440" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="440" y="2500"/>
+      <p2 x="500" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="1140" y="2500"/>
+      <p2 x="1340" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="1940" y="2500"/>
+      <p2 x="2140" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="1580" y="1860"/>
+      <p2 x="2400" y="1860"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="1860"/>
+      <p2 x="720" y="1860"/>
+    </wire>
+    <wire>
+      <p1 x="780" y="1860"/>
+      <p2 x="900" y="1860"/>
+    </wire>
+    <wire>
+      <p1 x="960" y="1860"/>
+      <p2 x="1160" y="1860"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="2120"/>
+      <p2 x="2240" y="2120"/>
+    </wire>
+    <wire>
+      <p1 x="600" y="2120"/>
+      <p2 x="820" y="2120"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="2760"/>
+      <p2 x="3040" y="2760"/>
+    </wire>
+    <wire>
+      <p1 x="2240" y="2380"/>
+      <p2 x="2280" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2380"/>
+      <p2 x="1040" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="1200" y="2380"/>
+      <p2 x="1340" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="2620" y="2380"/>
+      <p2 x="2640" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2380"/>
+      <p2 x="1440" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="2920" y="2380"/>
+      <p2 x="2940" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="160" y="2380"/>
+      <p2 x="240" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="40" y="2380"/>
+      <p2 x="100" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="1540" y="2380"/>
+      <p2 x="1740" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="1840" y="2380"/>
+      <p2 x="1940" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="2340" y="2380"/>
+      <p2 x="2540" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="2140" y="2380"/>
+      <p2 x="2160" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="880" y="1740"/>
+      <p2 x="900" y="1740"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="1740"/>
+      <p2 x="860" y="1740"/>
+    </wire>
+    <wire>
+      <p1 x="960" y="1740"/>
+      <p2 x="1300" y="1740"/>
+    </wire>
+    <wire>
+      <p1 x="1420" y="1740"/>
+      <p2 x="1660" y="1740"/>
+    </wire>
+    <wire>
+      <p1 x="1500" y="2640"/>
+      <p2 x="2440" y="2640"/>
+    </wire>
+    <wire>
+      <p1 x="480" y="2640"/>
+      <p2 x="1100" y="2640"/>
+    </wire>
+    <wire>
+      <p1 x="1100" y="2640"/>
+      <p2 x="1140" y="2640"/>
+    </wire>
+    <wire>
+      <p1 x="720" y="2000"/>
+      <p2 x="940" y="2000"/>
+    </wire>
+    <wire>
+      <p1 x="2540" y="1360"/>
+      <p2 x="2560" y="1360"/>
+    </wire>
+    <wire>
+      <p1 x="2700" y="1360"/>
+      <p2 x="2840" y="1360"/>
+    </wire>
+    <wire>
+      <p1 x="2260" y="2260"/>
+      <p2 x="2280" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="2600" y="2260"/>
+      <p2 x="2900" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="1680" y="2260"/>
+      <p2 x="1740" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="720" y="2260"/>
+      <p2 x="760" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="2340" y="2260"/>
+      <p2 x="2420" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="3020" y="2260"/>
+      <p2 x="3100" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="1880" y="2260"/>
+      <p2 x="1900" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="1100" y="2260"/>
+      <p2 x="1340" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2260"/>
+      <p2 x="1560" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="2020" y="2260"/>
+      <p2 x="2040" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="2420" y="2260"/>
+      <p2 x="2440" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="2900"/>
+      <p2 x="1520" y="2900"/>
+    </wire>
+    <wire>
+      <p1 x="1160" y="2520"/>
+      <p2 x="1340" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="-220" y="2520"/>
+      <p2 x="160" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="580" y="2520"/>
+      <p2 x="1140" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="1940" y="2520"/>
+      <p2 x="2080" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="1620" y="1880"/>
+      <p2 x="2320" y="1880"/>
+    </wire>
+    <wire>
+      <p1 x="880" y="1880"/>
+      <p2 x="900" y="1880"/>
+    </wire>
+    <wire>
+      <p1 x="800" y="2140"/>
+      <p2 x="860" y="2140"/>
+    </wire>
+    <wire>
+      <p1 x="1420" y="2140"/>
+      <p2 x="2260" y="2140"/>
+    </wire>
+    <wire>
+      <p1 x="580" y="2140"/>
+      <p2 x="780" y="2140"/>
+    </wire>
+    <wire>
+      <p1 x="2440" y="2140"/>
+      <p2 x="2920" y="2140"/>
+    </wire>
+    <wire>
+      <p1 x="1460" y="2780"/>
+      <p2 x="2500" y="2780"/>
+    </wire>
+    <wire>
+      <p1 x="2260" y="2400"/>
+      <p2 x="2280" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="320" y="2400"/>
+      <p2 x="500" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="1700" y="2400"/>
+      <p2 x="1740" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="100" y="2400"/>
+      <p2 x="240" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="1180" y="2400"/>
+      <p2 x="1340" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="560" y="2400"/>
+      <p2 x="600" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="-220" y="2400"/>
+      <p2 x="-160" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="-320" y="2400"/>
+      <p2 x="-300" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2400"/>
+      <p2 x="1480" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="1820" y="2400"/>
+      <p2 x="1940" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="2900" y="2400"/>
+      <p2 x="2940" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="840" y="2400"/>
+      <p2 x="1000" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="2140" y="2400"/>
+      <p2 x="2160" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="600" y="2400"/>
+      <p2 x="680" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="2400"/>
+      <p2 x="740" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="1760"/>
+      <p2 x="900" y="1760"/>
+    </wire>
+    <wire>
+      <p1 x="960" y="1760"/>
+      <p2 x="1260" y="1760"/>
+    </wire>
+    <wire>
+      <p1 x="1560" y="1760"/>
+      <p2 x="1660" y="1760"/>
+    </wire>
+    <wire>
+      <p1 x="940" y="2020"/>
+      <p2 x="3040" y="2020"/>
+    </wire>
+    <wire>
+      <p1 x="1220" y="2660"/>
+      <p2 x="1520" y="2660"/>
+    </wire>
+    <wire>
+      <p1 x="2560" y="1380"/>
+      <p2 x="2640" y="1380"/>
+    </wire>
+    <wire>
+      <p1 x="1320" y="2280"/>
+      <p2 x="1340" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2280"/>
+      <p2 x="1440" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="2240" y="2280"/>
+      <p2 x="2280" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="2340" y="2280"/>
+      <p2 x="2400" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="720" y="2280"/>
+      <p2 x="760" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="3000" y="2280"/>
+      <p2 x="3080" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="1660" y="2280"/>
+      <p2 x="1740" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="2920" y="2280"/>
+      <p2 x="2940" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="2400" y="2280"/>
+      <p2 x="2500" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="2500" y="2280"/>
+      <p2 x="2600" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="1680" y="2540"/>
+      <p2 x="2420" y="2540"/>
+    </wire>
+    <wire>
+      <p1 x="440" y="2540"/>
+      <p2 x="1060" y="2540"/>
+    </wire>
+    <wire>
+      <p1 x="1060" y="2540"/>
+      <p2 x="1340" y="2540"/>
+    </wire>
+    <wire>
+      <p1 x="-320" y="2160"/>
+      <p2 x="40" y="2160"/>
+    </wire>
+    <wire>
+      <p1 x="1420" y="2160"/>
+      <p2 x="1860" y="2160"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2160"/>
+      <p2 x="840" y="2160"/>
+    </wire>
+    <wire>
+      <p1 x="2000" y="2160"/>
+      <p2 x="2080" y="2160"/>
+    </wire>
+    <wire>
+      <p1 x="-200" y="1520"/>
+      <p2 x="1780" y="1520"/>
+    </wire>
+    <wire>
+      <p1 x="1800" y="2420"/>
+      <p2 x="1900" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="380" y="2420"/>
+      <p2 x="500" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="300" y="2420"/>
+      <p2 x="320" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="1120" y="2420"/>
+      <p2 x="1340" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2420"/>
+      <p2 x="1460" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="-240" y="2420"/>
+      <p2 x="-220" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="560" y="2420"/>
+      <p2 x="580" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="140" y="2420"/>
+      <p2 x="240" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="-200" y="2420"/>
+      <p2 x="-160" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="-340" y="2420"/>
+      <p2 x="-300" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="1900" y="2420"/>
+      <p2 x="2240" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="860" y="1780"/>
+      <p2 x="900" y="1780"/>
+    </wire>
+    <wire>
+      <p1 x="960" y="1780"/>
+      <p2 x="1240" y="1780"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="1780"/>
+      <p2 x="840" y="1780"/>
+    </wire>
+    <wire>
+      <p1 x="1580" y="1780"/>
+      <p2 x="1660" y="1780"/>
+    </wire>
+    <wire>
+      <p1 x="1300" y="2680"/>
+      <p2 x="2260" y="2680"/>
+    </wire>
+    <wire>
+      <p1 x="780" y="2040"/>
+      <p2 x="820" y="2040"/>
+    </wire>
+    <wire>
+      <p1 x="2540" y="1400"/>
+      <p2 x="2560" y="1400"/>
+    </wire>
+    <wire>
+      <p1 x="2620" y="1400"/>
+      <p2 x="2640" y="1400"/>
+    </wire>
+    <wire>
+      <p1 x="2720" y="2300"/>
+      <p2 x="2940" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="1300" y="2300"/>
+      <p2 x="1340" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2300"/>
+      <p2 x="1480" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="2220" y="2300"/>
+      <p2 x="2280" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="2340" y="2300"/>
+      <p2 x="2380" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="2600" y="2300"/>
+      <p2 x="2640" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="3060" y="2300"/>
+      <p2 x="3140" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="3000" y="2300"/>
+      <p2 x="3020" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="1620" y="2300"/>
+      <p2 x="1880" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="1900" y="2300"/>
+      <p2 x="1980" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="620" y="2300"/>
+      <p2 x="760" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="2520" y="2300"/>
+      <p2 x="2540" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="2000" y="2300"/>
+      <p2 x="2080" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="1720" y="1660"/>
+      <p2 x="1780" y="1660"/>
+    </wire>
+    <wire>
+      <p1 x="1340" y="1660"/>
+      <p2 x="1660" y="1660"/>
+    </wire>
+    <wire>
+      <p1 x="840" y="1660"/>
+      <p2 x="1220" y="1660"/>
+    </wire>
+    <wire>
+      <p1 x="1280" y="2180"/>
+      <p2 x="1280" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="2560" y="1340"/>
+      <p2 x="2560" y="1360"/>
+    </wire>
+    <wire>
+      <p1 x="2560" y="1380"/>
+      <p2 x="2560" y="1400"/>
+    </wire>
+    <wire>
+      <p1 x="2560" y="1420"/>
+      <p2 x="2560" y="1460"/>
+    </wire>
+    <wire>
+      <p1 x="1540" y="2380"/>
+      <p2 x="1540" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="3080" y="2280"/>
+      <p2 x="3080" y="2580"/>
+    </wire>
+    <wire>
+      <p1 x="2060" y="2360"/>
+      <p2 x="2060" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="2060" y="2180"/>
+      <p2 x="2060" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="780" y="2040"/>
+      <p2 x="780" y="2140"/>
+    </wire>
+    <wire>
+      <p1 x="780" y="1840"/>
+      <p2 x="780" y="1860"/>
+    </wire>
+    <wire>
+      <p1 x="2320" y="1880"/>
+      <p2 x="2320" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="1300" y="1740"/>
+      <p2 x="1300" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="1300" y="2460"/>
+      <p2 x="1300" y="2680"/>
+    </wire>
+    <wire>
+      <p1 x="20" y="2340"/>
+      <p2 x="20" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1560" y="1760"/>
+      <p2 x="1560" y="1840"/>
+    </wire>
+    <wire>
+      <p1 x="1560" y="2260"/>
+      <p2 x="1560" y="2620"/>
+    </wire>
+    <wire>
+      <p1 x="1820" y="2240"/>
+      <p2 x="1820" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="1820" y="2400"/>
+      <p2 x="1820" y="2600"/>
+    </wire>
+    <wire>
+      <p1 x="3100" y="2260"/>
+      <p2 x="3100" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="800" y="2060"/>
+      <p2 x="800" y="2140"/>
+    </wire>
+    <wire>
+      <p1 x="800" y="1820"/>
+      <p2 x="800" y="1840"/>
+    </wire>
+    <wire>
+      <p1 x="2080" y="2380"/>
+      <p2 x="2080" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="1060" y="2540"/>
+      <p2 x="1060" y="2700"/>
+    </wire>
+    <wire>
+      <p1 x="1320" y="1720"/>
+      <p2 x="1320" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="40" y="2160"/>
+      <p2 x="40" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="40" y="2380"/>
+      <p2 x="40" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="2600" y="2260"/>
+      <p2 x="2600" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="2600" y="2360"/>
+      <p2 x="2600" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="2860" y="2220"/>
+      <p2 x="2860" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="1580" y="1780"/>
+      <p2 x="1580" y="1860"/>
+    </wire>
+    <wire>
+      <p1 x="1840" y="2240"/>
+      <p2 x="1840" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="1840" y="2460"/>
+      <p2 x="1840" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="820" y="1800"/>
+      <p2 x="820" y="1820"/>
+    </wire>
+    <wire>
+      <p1 x="1080" y="2460"/>
+      <p2 x="1080" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="1340" y="1660"/>
+      <p2 x="1340" y="1960"/>
+    </wire>
+    <wire>
+      <p1 x="2620" y="2380"/>
+      <p2 x="2620" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="2620" y="1400"/>
+      <p2 x="2620" y="1420"/>
+    </wire>
+    <wire>
+      <p1 x="-320" y="2160"/>
+      <p2 x="-320" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="320" y="2400"/>
+      <p2 x="320" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="2880" y="2240"/>
+      <p2 x="2880" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="580" y="2140"/>
+      <p2 x="580" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="580" y="2420"/>
+      <p2 x="580" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="1860" y="2160"/>
+      <p2 x="1860" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="840" y="2160"/>
+      <p2 x="840" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="840" y="1660"/>
+      <p2 x="840" y="1780"/>
+    </wire>
+    <wire>
+      <p1 x="840" y="2220"/>
+      <p2 x="840" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="840" y="1780"/>
+      <p2 x="840" y="1800"/>
+    </wire>
+    <wire>
+      <p1 x="1100" y="1540"/>
+      <p2 x="1100" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="1100" y="2480"/>
+      <p2 x="1100" y="2640"/>
+    </wire>
+    <wire>
+      <p1 x="1100" y="2260"/>
+      <p2 x="1100" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="2380" y="2240"/>
+      <p2 x="2380" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="2380" y="2320"/>
+      <p2 x="2380" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="2380" y="1840"/>
+      <p2 x="2380" y="2180"/>
+    </wire>
+    <wire>
+      <p1 x="-80" y="2200"/>
+      <p2 x="-80" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="-340" y="1460"/>
+      <p2 x="-340" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="2900" y="2260"/>
+      <p2 x="2900" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="2900" y="2400"/>
+      <p2 x="2900" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1620" y="2300"/>
+      <p2 x="1620" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1620" y="1800"/>
+      <p2 x="1620" y="1880"/>
+    </wire>
+    <wire>
+      <p1 x="600" y="1720"/>
+      <p2 x="600" y="1960"/>
+    </wire>
+    <wire>
+      <p1 x="600" y="1960"/>
+      <p2 x="600" y="2120"/>
+    </wire>
+    <wire>
+      <p1 x="600" y="2120"/>
+      <p2 x="600" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="1880" y="2260"/>
+      <p2 x="1880" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="1880" y="2200"/>
+      <p2 x="1880" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="1880" y="2340"/>
+      <p2 x="1880" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="860" y="2140"/>
+      <p2 x="860" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="860" y="1740"/>
+      <p2 x="860" y="1780"/>
+    </wire>
+    <wire>
+      <p1 x="860" y="2240"/>
+      <p2 x="860" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="2140" y="2340"/>
+      <p2 x="2140" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="2140" y="2400"/>
+      <p2 x="2140" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="2400" y="1860"/>
+      <p2 x="2400" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="1120" y="2200"/>
+      <p2 x="1120" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="100" y="2400"/>
+      <p2 x="100" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="2920" y="2380"/>
+      <p2 x="2920" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="2920" y="2140"/>
+      <p2 x="2920" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="1640" y="2240"/>
+      <p2 x="1640" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="1640" y="2360"/>
+      <p2 x="1640" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="1900" y="2300"/>
+      <p2 x="1900" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="620" y="2300"/>
+      <p2 x="620" y="2560"/>
+    </wire>
+    <wire>
+      <p1 x="880" y="1700"/>
+      <p2 x="880" y="1740"/>
+    </wire>
+    <wire>
+      <p1 x="880" y="1880"/>
+      <p2 x="880" y="1940"/>
+    </wire>
+    <wire>
+      <p1 x="2160" y="2180"/>
+      <p2 x="2160" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="1140" y="2220"/>
+      <p2 x="1140" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1140" y="2500"/>
+      <p2 x="1140" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="2420" y="2200"/>
+      <p2 x="2420" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="2420" y="2360"/>
+      <p2 x="2420" y="2540"/>
+    </wire>
+    <wire>
+      <p1 x="1400" y="2480"/>
+      <p2 x="1400" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="-380" y="1560"/>
+      <p2 x="-380" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1660" y="2280"/>
+      <p2 x="1660" y="2820"/>
+    </wire>
+    <wire>
+      <p1 x="380" y="2340"/>
+      <p2 x="380" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="640" y="2240"/>
+      <p2 x="640" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="640" y="2500"/>
+      <p2 x="640" y="2580"/>
+    </wire>
+    <wire>
+      <p1 x="2180" y="2060"/>
+      <p2 x="2180" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="2440" y="2140"/>
+      <p2 x="2440" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="2440" y="2260"/>
+      <p2 x="2440" y="2640"/>
+    </wire>
+    <wire>
+      <p1 x="1160" y="1860"/>
+      <p2 x="1160" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="1420" y="1740"/>
+      <p2 x="1420" y="2140"/>
+    </wire>
+    <wire>
+      <p1 x="1420" y="2140"/>
+      <p2 x="1420" y="2160"/>
+    </wire>
+    <wire>
+      <p1 x="1420" y="2160"/>
+      <p2 x="1420" y="2220"/>
+    </wire>
+    <wire>
+      <p1 x="1420" y="2220"/>
+      <p2 x="1420" y="2820"/>
+    </wire>
+    <wire>
+      <p1 x="1680" y="2260"/>
+      <p2 x="1680" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1680" y="2440"/>
+      <p2 x="1680" y="2540"/>
+    </wire>
+    <wire>
+      <p1 x="660" y="1920"/>
+      <p2 x="660" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="2200" y="2080"/>
+      <p2 x="2200" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="920" y="2200"/>
+      <p2 x="920" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="1180" y="1840"/>
+      <p2 x="1180" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="160" y="2440"/>
+      <p2 x="160" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="160" y="2520"/>
+      <p2 x="160" y="2580"/>
+    </wire>
+    <wire>
+      <p1 x="2720" y="2300"/>
+      <p2 x="2720" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="1720"/>
+      <p2 x="1440" y="2120"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="2380"/>
+      <p2 x="1440" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="2760"/>
+      <p2 x="1440" y="2900"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="2500"/>
+      <p2 x="1440" y="2600"/>
+    </wire>
+    <wire>
+      <p1 x="1440" y="2120"/>
+      <p2 x="1440" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="1700" y="2220"/>
+      <p2 x="1700" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="1700" y="2400"/>
+      <p2 x="1700" y="2560"/>
+    </wire>
+    <wire>
+      <p1 x="3240" y="2320"/>
+      <p2 x="3240" y="2560"/>
+    </wire>
+    <wire>
+      <p1 x="680" y="2200"/>
+      <p2 x="680" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="940" y="2000"/>
+      <p2 x="940" y="2020"/>
+    </wire>
+    <wire>
+      <p1 x="2220" y="2100"/>
+      <p2 x="2220" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="2220" y="2360"/>
+      <p2 x="2220" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="1200" y="1820"/>
+      <p2 x="1200" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="2480" y="2180"/>
+      <p2 x="2480" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1460" y="2200"/>
+      <p2 x="1460" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="1460" y="2780"/>
+      <p2 x="1460" y="2860"/>
+    </wire>
+    <wire>
+      <p1 x="1460" y="2460"/>
+      <p2 x="1460" y="2500"/>
+    </wire>
+    <wire>
+      <p1 x="1720" y="2460"/>
+      <p2 x="1720" y="2840"/>
+    </wire>
+    <wire>
+      <p1 x="440" y="2340"/>
+      <p2 x="440" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="440" y="2500"/>
+      <p2 x="440" y="2540"/>
+    </wire>
+    <wire>
+      <p1 x="440" y="2540"/>
+      <p2 x="440" y="2560"/>
+    </wire>
+    <wire>
+      <p1 x="440" y="2560"/>
+      <p2 x="440" y="2740"/>
+    </wire>
+    <wire>
+      <p1 x="1980" y="2200"/>
+      <p2 x="1980" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="700" y="1700"/>
+      <p2 x="700" y="1720"/>
+    </wire>
+    <wire>
+      <p1 x="700" y="2220"/>
+      <p2 x="700" y="2580"/>
+    </wire>
+    <wire>
+      <p1 x="2240" y="2380"/>
+      <p2 x="2240" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="2240" y="2120"/>
+      <p2 x="2240" y="2280"/>
+    </wire>
+    <wire>
+      <p1 x="1220" y="1800"/>
+      <p2 x="1220" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="1220" y="1660"/>
+      <p2 x="1220" y="1680"/>
+    </wire>
+    <wire>
+      <p1 x="2500" y="2280"/>
+      <p2 x="2500" y="2780"/>
+    </wire>
+    <wire>
+      <p1 x="-200" y="1520"/>
+      <p2 x="-200" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="-200" y="2480"/>
+      <p2 x="-200" y="2740"/>
+    </wire>
+    <wire>
+      <p1 x="-200" y="2740"/>
+      <p2 x="-200" y="2960"/>
+    </wire>
+    <wire>
+      <p1 x="1480" y="2100"/>
+      <p2 x="1480" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="1480" y="2580"/>
+      <p2 x="1480" y="2880"/>
+    </wire>
+    <wire>
+      <p1 x="1480" y="2400"/>
+      <p2 x="1480" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1740" y="1700"/>
+      <p2 x="1740" y="1940"/>
+    </wire>
+    <wire>
+      <p1 x="460" y="2480"/>
+      <p2 x="460" y="2580"/>
+    </wire>
+    <wire>
+      <p1 x="3020" y="2260"/>
+      <p2 x="3020" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="720" y="2280"/>
+      <p2 x="720" y="2560"/>
+    </wire>
+    <wire>
+      <p1 x="720" y="2000"/>
+      <p2 x="720" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="720" y="1720"/>
+      <p2 x="720" y="1860"/>
+    </wire>
+    <wire>
+      <p1 x="2000" y="2160"/>
+      <p2 x="2000" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="2000" y="2300"/>
+      <p2 x="2000" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="2260" y="2140"/>
+      <p2 x="2260" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="2260" y="2400"/>
+      <p2 x="2260" y="2480"/>
+    </wire>
+    <wire>
+      <p1 x="2260" y="2480"/>
+      <p2 x="2260" y="2680"/>
+    </wire>
+    <wire>
+      <p1 x="1240" y="1780"/>
+      <p2 x="1240" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="2520" y="2220"/>
+      <p2 x="2520" y="2300"/>
+    </wire>
+    <wire>
+      <p1 x="2520" y="2300"/>
+      <p2 x="2520" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="-220" y="2400"/>
+      <p2 x="-220" y="2420"/>
+    </wire>
+    <wire>
+      <p1 x="-220" y="2460"/>
+      <p2 x="-220" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="-220" y="2520"/>
+      <p2 x="-220" y="2640"/>
+    </wire>
+    <wire>
+      <p1 x="220" y="2460"/>
+      <p2 x="220" y="2520"/>
+    </wire>
+    <wire>
+      <p1 x="1500" y="2640"/>
+      <p2 x="1500" y="2840"/>
+    </wire>
+    <wire>
+      <p1 x="1500" y="1700"/>
+      <p2 x="1500" y="2080"/>
+    </wire>
+    <wire>
+      <p1 x="1500" y="2080"/>
+      <p2 x="1500" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="3040" y="2020"/>
+      <p2 x="3040" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="3040" y="2320"/>
+      <p2 x="3040" y="2760"/>
+    </wire>
+    <wire>
+      <p1 x="480" y="2440"/>
+      <p2 x="480" y="2640"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2180"/>
+      <p2 x="740" y="2200"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2100"/>
+      <p2 x="740" y="2160"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2380"/>
+      <p2 x="740" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="740" y="2400"/>
+      <p2 x="740" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="2020" y="2180"/>
+      <p2 x="2020" y="2240"/>
+    </wire>
+    <wire>
+      <p1 x="2020" y="2260"/>
+      <p2 x="2020" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="1000" y="1460"/>
+      <p2 x="1000" y="2080"/>
+    </wire>
+    <wire>
+      <p1 x="1000" y="2360"/>
+      <p2 x="1000" y="2400"/>
+    </wire>
+    <wire>
+      <p1 x="2280" y="2420"/>
+      <p2 x="2280" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="2280" y="2440"/>
+      <p2 x="2280" y="2700"/>
+    </wire>
+    <wire>
+      <p1 x="1260" y="1760"/>
+      <p2 x="1260" y="2320"/>
+    </wire>
+    <wire>
+      <p1 x="2540" y="2320"/>
+      <p2 x="2540" y="2380"/>
+    </wire>
+    <wire>
+      <p1 x="1520" y="2360"/>
+      <p2 x="1520" y="2660"/>
+    </wire>
+    <wire>
+      <p1 x="1520" y="2060"/>
+      <p2 x="1520" y="2340"/>
+    </wire>
+    <wire>
+      <p1 x="1780" y="1520"/>
+      <p2 x="1780" y="1660"/>
+    </wire>
+    <wire>
+      <p1 x="1780" y="1680"/>
+      <p2 x="1780" y="1920"/>
+    </wire>
+    <wire>
+      <p1 x="3060" y="2300"/>
+      <p2 x="3060" y="2360"/>
+    </wire>
+    <wire>
+      <p1 x="2040" y="2200"/>
+      <p2 x="2040" y="2260"/>
+    </wire>
+    <wire>
+      <p1 x="2040" y="2340"/>
+      <p2 x="2040" y="2460"/>
+    </wire>
+    <wire>
+      <p1 x="1020" y="1580"/>
+      <p2 x="1020" y="1800"/>
+    </wire>
+  </wires>
+  <measurementOrdering/>
+</circuit>
