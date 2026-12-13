@@ -207,9 +207,9 @@ BEGIN
 					ELSIF(sel = &quot;01&quot;) THEN
 						imm_out &lt;= imm(7 downto 0) &amp; imm(7 downto 0) &amp; imm(7 downto 0) &amp; imm(7 downto 0);
 					ELSIF(sel = &quot;10&quot;) THEN
-						imm_out &lt;=  &quot;000000&quot; &amp; imm(9 downto 0) &amp; &quot;000000&quot; &amp; imm(9 downto 0);
+						imm_out &lt;=  (31 downto 26 =&gt; imm(9)) &amp; imm(9 downto 0) &amp; (16 downto 11 =&gt; imm(9)) &amp; imm(9 downto 0);
 					ELSE
-						imm_out &lt;= (31 downto 10 =&gt; &apos;0&apos;) &amp; imm;
+						imm_out &lt;= (31 downto 10 =&gt; imm(9)) &amp; imm;
 					END IF;
 				ELSE
 					imm_out &lt;= (31 downto 12 =&gt; instruction(31)) &amp; instruction(31 downto 20);
@@ -680,7 +680,7 @@ ARCHITECTURE ALU_logic OF ALU IS
 
 ------------------------------------
 
-    B_eff &lt;= (B xor allOne) WHEN (selector = &quot;01&quot;) ELSE
+    B_eff &lt;= (B xor allOne) WHEN (selector = &quot;001&quot;) ELSE
 		B;
 
     Cin_vec &lt;= unsigned(allZero &amp; selector(0));
@@ -1006,7 +1006,7 @@ ARCHITECTURE MUX_logic OF MUX_2inputs IS
         </entry>
         <entry>
           <string>externalInputs</string>
-          <string>A:32,B:32</string>
+          <string>A:32</string>
         </entry>
         <entry>
           <string>Code</string>
@@ -1016,14 +1016,15 @@ USE ieee.numeric_std.all;
 
 ENTITY Add IS
 	PORT(
-		A, B: IN STD_LOGIC_VECTOR(31 downto 0);
+		A : IN STD_LOGIC_VECTOR(31 downto 0);
 		Result : OUT STD_LOGIC_VECTOR(31 downto 0)
 	);
 END Add;
 
 ARCHITECTURE Add_logic OF Add IS
+	SIGNAL add_four : STD_LOGIC_VECTOR(31 downto 0) := &quot;00000000000000000000000000000100&quot;;
 	BEGIN
-    		Result &lt;= std_logic_vector(unsigned(A) + unsigned(B));
+    		Result &lt;= std_logic_vector(unsigned(A) + unsigned(add_four));
 
 	END Add_logic;</string>
         </entry>
@@ -1033,16 +1034,6 @@ ARCHITECTURE Add_logic OF Add IS
         </entry>
       </elementAttributes>
       <pos x="-40" y="2200"/>
-    </visualElement>
-    <visualElement>
-      <elementName>In</elementName>
-      <elementAttributes>
-        <entry>
-          <string>Bits</string>
-          <int>32</int>
-        </entry>
-      </elementAttributes>
-      <pos x="-120" y="2240"/>
     </visualElement>
     <visualElement>
       <elementName>External</elementName>
@@ -1309,7 +1300,7 @@ BEGIN
 	funct7 &lt;= instruction(31 downto 25);
 	funct7_nosel &lt;= instruction(31 downto 27);
 
-	PROCESS(ALUOp, opcode, funct3, funct7)
+	PROCESS(ALUOp, opcode, funct3, funct7, funct7_nosel)
 		BEGIN
 			selector &lt;= &quot;000&quot;;
 			IF(ALUOp = &apos;0&apos;) THEN
@@ -1321,12 +1312,14 @@ BEGIN
 					Vec_Size &lt;= instruction(31 downto 30);
 				ELSE
 					Vec_Size &lt;= &quot;00&quot;;
+					mode &lt;= &quot;00&quot;;
 					selector &lt;= &quot;000&quot;;
 					IsVec &lt;= &apos;0&apos;;
 					auipc &lt;= &apos;0&apos;;
 				END IF;
-			ELSIF(ALUOp = &apos;1&apos; OR opcode = &quot;1100011&quot;) THEN
+			ELSIF(opcode = &quot;1100011&quot;) THEN
 				Vec_Size &lt;= &quot;00&quot;;
+				mode &lt;= &quot;00&quot;;
 				selector &lt;= &quot;001&quot;;
 				IsVec &lt;= &apos;0&apos;;
 				auipc &lt;= &apos;0&apos;;
@@ -1511,7 +1504,7 @@ BEGIN
 	IF_ID_Rs2 &lt;= IF_ID_Instruction(24 downto 20);
 	IF_ID_opcode &lt;= IF_ID_Instruction(6 downto 0);
 	
-	PROCESS(IF_ID_Rs1, IF_ID_Rs2, Branch_ID,
+	PROCESS(IF_ID_Rs1, IF_ID_Rs2, Branch_ID, IF_ID_opcode,
 	        ID_EX_MemRead, ID_EX_RegWrite, ID_EX_RegisterRd, EX_MEM_RegWrite, EX_MEM_RegisterRd)
 		
 		VARIABLE stall_load_use : BOOLEAN;
@@ -1895,7 +1888,7 @@ begin
 
             when &quot;11&quot; =&gt;
                 shiftLeft &lt;= std_logic_vector(
-                    shift_left(unsigned(A_i), to_integer(B_i))
+                    shift_left(unsigned(A_i), to_integer(B_i(30 downto 0)))
                 );
 
             when others =&gt;
@@ -1934,7 +1927,7 @@ begin
 
             when &quot;11&quot; =&gt;
                 shiftRight &lt;= std_logic_vector(
-                    shift_right(unsigned(A_i), to_integer(B_i))
+                    shift_right(unsigned(A_i), to_integer(B_i(30 downto 0)))
                 );
 
             when others =&gt;
@@ -2052,295 +2045,6 @@ ARCHITECTURE MUX_logic OF MUX_2inputs IS
         </entry>
       </elementAttributes>
       <pos x="2160" y="2360"/>
-    </visualElement>
-    <visualElement>
-      <elementName>External</elementName>
-      <elementAttributes>
-        <entry>
-          <string>applicationType</string>
-          <appType>GHDL</appType>
-        </entry>
-        <entry>
-          <string>Label</string>
-          <string>cla_32bit_top</string>
-        </entry>
-        <entry>
-          <string>externalInputs</string>
-          <string>A_i:32,B:32,mode:2,vecSize_i:2</string>
-        </entry>
-        <entry>
-          <string>Code</string>
-          <string>library IEEE;
-use IEEE.STD_LOGIC_1164.ALL;
-use IEEE.NUMERIC_STD.ALL;
-
-entity cla_32bit_top is
-    Port (
-        A_i, B : in  STD_LOGIC_VECTOR(31 downto 0);
-        mode   : in  STD_LOGIC_VECTOR(1 downto 0);
-        vecSize_i : in STD_LOGIC_VECTOR(1 downto 0);
-        S_o      : out STD_LOGIC_VECTOR(31 downto 0)
-    );
-end cla_32bit_top;
-
-architecture Structural of cla_32bit_top is
-
-    component cla_4bit_block is
-        Port (
-            A, B : in  STD_LOGIC_VECTOR(3 downto 0);
-            Cin  : in  STD_LOGIC;
-            S    : out STD_LOGIC_VECTOR(3 downto 0);
-            PG   : out STD_LOGIC;
-            GG   : out STD_LOGIC
-        );
-    end component;
-
-	signal ShiftLeft  : STD_LOGIC_VECTOR(31 downto 0);
-	signal ShiftRight : STD_LOGIC_VECTOR(31 downto 0);
-    signal B_eff   : STD_LOGIC_VECTOR(31 downto 0);
-    signal C_block : STD_LOGIC_VECTOR(7 downto 0);
-    signal PG_vec  : STD_LOGIC_VECTOR(7 downto 0);
-    signal GG_vec  : STD_LOGIC_VECTOR(7 downto 0);
-    signal temp_S  : STD_LOGIC_VECTOR(31 downto 0);
-    signal B_i : UNSIGNED(31 downto 0);
-	signal mode_i : STD_LOGIC;
-
-begin
-
-	B_i &lt;= UNSIGNED(B);
-	mode_i &lt;= mode(0);
-
-    B_eff &lt;= B xor (31 downto 0 =&gt; mode_i);
-
-    C_block(0) &lt;= mode_i;
-
-    gen_cla_blocks: for i in 0 to 7 generate
-
-        block_inst : cla_4bit_block
-            port map (
-                A  =&gt; A_i(4*i+3 downto 4*i),
-                B  =&gt; B_eff(4*i+3 downto 4*i),
-                Cin =&gt; C_block(i),
-                S  =&gt; temp_S(4*i+3 downto 4*i),
-                PG =&gt; PG_vec(i),
-                GG =&gt; GG_vec(i)
-            );
-
-    end generate gen_cla_blocks;
-
-    gen_carries: for i in 1 to 7 generate
-
-        C_block(i) &lt;= mode_i
-            when vecSize_i = &quot;00&quot;
-
-        else mode_i
-            when vecSize_i = &quot;01&quot; and (i mod 2 = 0)
-
-        else mode_i
-            when vecSize_i = &quot;10&quot; and (i mod 4 = 0)
-
-        else
-            GG_vec(i-1) or
-            (PG_vec(i-1) and C_block(i-1));
-
-    end generate gen_carries;
-
-
-   
-    -- Deslocamento logico a esquerda
-    process(A_i, B_i, vecSize_i)
-    begin
-        case vecSize_i is
-
-            when &quot;00&quot; =&gt;
-                shiftLeft &lt;=
-                    std_logic_vector(shift_left(unsigned(A_i(31 downto 28)), to_integer(B_i(31 downto 28)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(27 downto 24)), to_integer(B_i(27 downto 24)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(23 downto 20)), to_integer(B_i(23 downto 20)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(19 downto 16)), to_integer(B_i(19 downto 16)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(15 downto 12)), to_integer(B_i(15 downto 12)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(11 downto 8)),  to_integer(B_i(11 downto 8)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(7 downto 4)),   to_integer(B_i(7 downto 4)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(3 downto 0)),   to_integer(B_i(3 downto 0))));
-
-            when &quot;01&quot; =&gt;
-                shiftLeft &lt;=
-                    std_logic_vector(shift_left(unsigned(A_i(31 downto 24)), to_integer(B_i(31 downto 24)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(23 downto 16)), to_integer(B_i(23 downto 16)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(15 downto 8)),  to_integer(B_i(15 downto 8)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(7 downto 0)),   to_integer(B_i(7 downto 0))));
-
-            when &quot;10&quot; =&gt;
-                shiftLeft &lt;=
-                    std_logic_vector(shift_left(unsigned(A_i(31 downto 16)), to_integer(B_i(31 downto 16)))) &amp;
-                    std_logic_vector(shift_left(unsigned(A_i(15 downto 0)),  to_integer(B_i(15 downto 0))));
-
-            when &quot;11&quot; =&gt;
-                shiftLeft &lt;= std_logic_vector(
-                    shift_left(unsigned(A_i), to_integer(B_i))
-                );
-
-            when others =&gt;
-                shiftLeft &lt;= (others =&gt; &apos;0&apos;);
-
-        end case;
-    end process;
-
-
-    process(A_i, B_i, vecSize_i)
-    begin
-        case vecSize_i is
-
-            when &quot;00&quot; =&gt;
-                shiftRight &lt;=
-                    std_logic_vector(shift_right(unsigned(A_i(31 downto 28)), to_integer(B_i(31 downto 28)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(27 downto 24)), to_integer(B_i(27 downto 24)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(23 downto 20)), to_integer(B_i(23 downto 20)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(19 downto 16)), to_integer(B_i(19 downto 16)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(15 downto 12)), to_integer(B_i(15 downto 12)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(11 downto 8)),  to_integer(B_i(11 downto 8)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(7 downto 4)),   to_integer(B_i(7 downto 4)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(3 downto 0)),   to_integer(B_i(3 downto 0))));
-
-            when &quot;01&quot; =&gt;
-                shiftRight &lt;=
-                    std_logic_vector(shift_right(unsigned(A_i(31 downto 24)), to_integer(B_i(31 downto 24)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(23 downto 16)), to_integer(B_i(23 downto 16)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(15 downto 8)),  to_integer(B_i(15 downto 8)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(7 downto 0)),   to_integer(B_i(7 downto 0))));
-
-            when &quot;10&quot; =&gt;
-                shiftRight &lt;=
-                    std_logic_vector(shift_right(unsigned(A_i(31 downto 16)), to_integer(B_i(31 downto 16)))) &amp;
-                    std_logic_vector(shift_right(unsigned(A_i(15 downto 0)),  to_integer(B_i(15 downto 0))));
-
-            when &quot;11&quot; =&gt;
-                shiftRight &lt;= std_logic_vector(
-                    shift_right(unsigned(A_i), to_integer(B_i))
-                );
-
-            when others =&gt;
-                shiftRight &lt;= (others =&gt; &apos;0&apos;);
-
-        end case;
-    end process;
-
-
-
-    S_o &lt;= ShiftLeft WHEN (mode = &quot;10&quot;) ELSE
-	ShiftRight WHEN (mode = &quot;11&quot;) ELSE 
-	temp_S;
-
-end Structural;
-
-----------------------------------------------------------------------
-
-
-library IEEE;
-use IEEE.STD_LOGIC_1164.ALL;
-
-entity cla_4bit_block is
-    Port (
-        A, B : in  STD_LOGIC_VECTOR(3 downto 0);
-        Cin  : in  STD_LOGIC;
-        S    : out STD_LOGIC_VECTOR(3 downto 0);
-        PG   : out STD_LOGIC;
-        GG   : out STD_LOGIC
-    );
-end cla_4bit_block;
-
-architecture Behavioral of cla_4bit_block is
-
-    signal P : STD_LOGIC_VECTOR(3 downto 0);
-    signal G : STD_LOGIC_VECTOR(3 downto 0);
-    signal C : STD_LOGIC_VECTOR(3 downto 0);
-
-begin
-
-    P &lt;= A xor B;
-    G &lt;= A and B;
-
-    C(0) &lt;= Cin;
-
-    C(1) &lt;= G(0) or
-            (P(0) and Cin);
-
-    C(2) &lt;= G(1) or
-            (P(1) and G(0)) or
-            (P(1) and P(0) and Cin);
-
-    C(3) &lt;= G(2) or
-            (P(2) and G(1)) or
-            (P(2) and P(1) and G(0)) or
-            (P(2) and P(1) and P(0) and Cin);
-
-    S &lt;= P xor C;
-
-    PG &lt;= P(3) and P(2) and P(1) and P(0);
-
-    GG &lt;= G(3) or
-          (P(3) and G(2)) or
-          (P(3) and P(2) and G(1)) or
-          (P(3) and P(2) and P(1) and G(0));
-
-end Behavioral;</string>
-        </entry>
-        <entry>
-          <string>externalOutputs</string>
-          <string>S_o:32</string>
-        </entry>
-      </elementAttributes>
-      <pos x="2640" y="1320"/>
-    </visualElement>
-    <visualElement>
-      <elementName>In</elementName>
-      <elementAttributes>
-        <entry>
-          <string>Bits</string>
-          <int>32</int>
-        </entry>
-      </elementAttributes>
-      <pos x="2540" y="1320"/>
-    </visualElement>
-    <visualElement>
-      <elementName>In</elementName>
-      <elementAttributes>
-        <entry>
-          <string>Bits</string>
-          <int>32</int>
-        </entry>
-      </elementAttributes>
-      <pos x="2540" y="1360"/>
-    </visualElement>
-    <visualElement>
-      <elementName>In</elementName>
-      <elementAttributes>
-        <entry>
-          <string>Bits</string>
-          <int>2</int>
-        </entry>
-      </elementAttributes>
-      <pos x="2540" y="1400"/>
-    </visualElement>
-    <visualElement>
-      <elementName>In</elementName>
-      <elementAttributes>
-        <entry>
-          <string>Bits</string>
-          <int>2</int>
-        </entry>
-      </elementAttributes>
-      <pos x="2540" y="1460"/>
-    </visualElement>
-    <visualElement>
-      <elementName>Out</elementName>
-      <elementAttributes>
-        <entry>
-          <string>Bits</string>
-          <int>32</int>
-        </entry>
-      </elementAttributes>
-      <pos x="2840" y="1360"/>
     </visualElement>
   </visualElements>
   <wires>
@@ -2479,10 +2183,6 @@ end Behavioral;</string>
     <wire>
       <p1 x="1060" y="2700"/>
       <p2 x="2280" y="2700"/>
-    </wire>
-    <wire>
-      <p1 x="2560" y="1420"/>
-      <p2 x="2620" y="1420"/>
     </wire>
     <wire>
       <p1 x="3200" y="2320"/>
@@ -2753,10 +2453,6 @@ end Behavioral;</string>
       <p2 x="1820" y="2600"/>
     </wire>
     <wire>
-      <p1 x="2540" y="1320"/>
-      <p2 x="2640" y="1320"/>
-    </wire>
-    <wire>
       <p1 x="1460" y="2860"/>
       <p2 x="1520" y="2860"/>
     </wire>
@@ -2857,10 +2553,6 @@ end Behavioral;</string>
       <p2 x="1000" y="1460"/>
     </wire>
     <wire>
-      <p1 x="2540" y="1460"/>
-      <p2 x="2560" y="1460"/>
-    </wire>
-    <wire>
       <p1 x="-200" y="2740"/>
       <p2 x="440" y="2740"/>
     </wire>
@@ -2933,10 +2625,6 @@ end Behavioral;</string>
       <p2 x="1560" y="2620"/>
     </wire>
     <wire>
-      <p1 x="2560" y="1340"/>
-      <p2 x="2640" y="1340"/>
-    </wire>
-    <wire>
       <p1 x="1480" y="2880"/>
       <p2 x="1520" y="2880"/>
     </wire>
@@ -2947,10 +2635,6 @@ end Behavioral;</string>
     <wire>
       <p1 x="1800" y="2240"/>
       <p2 x="1820" y="2240"/>
-    </wire>
-    <wire>
-      <p1 x="-120" y="2240"/>
-      <p2 x="-40" y="2240"/>
     </wire>
     <wire>
       <p1 x="2380" y="2240"/>
@@ -3103,14 +2787,6 @@ end Behavioral;</string>
     <wire>
       <p1 x="720" y="2000"/>
       <p2 x="940" y="2000"/>
-    </wire>
-    <wire>
-      <p1 x="2540" y="1360"/>
-      <p2 x="2560" y="1360"/>
-    </wire>
-    <wire>
-      <p1 x="2700" y="1360"/>
-      <p2 x="2840" y="1360"/>
     </wire>
     <wire>
       <p1 x="2260" y="2260"/>
@@ -3285,10 +2961,6 @@ end Behavioral;</string>
       <p2 x="1520" y="2660"/>
     </wire>
     <wire>
-      <p1 x="2560" y="1380"/>
-      <p2 x="2640" y="1380"/>
-    </wire>
-    <wire>
       <p1 x="1320" y="2280"/>
       <p2 x="1340" y="2280"/>
     </wire>
@@ -3429,14 +3101,6 @@ end Behavioral;</string>
       <p2 x="820" y="2040"/>
     </wire>
     <wire>
-      <p1 x="2540" y="1400"/>
-      <p2 x="2560" y="1400"/>
-    </wire>
-    <wire>
-      <p1 x="2620" y="1400"/>
-      <p2 x="2640" y="1400"/>
-    </wire>
-    <wire>
       <p1 x="2720" y="2300"/>
       <p2 x="2940" y="2300"/>
     </wire>
@@ -3505,18 +3169,6 @@ end Behavioral;</string>
       <p2 x="1280" y="2220"/>
     </wire>
     <wire>
-      <p1 x="2560" y="1340"/>
-      <p2 x="2560" y="1360"/>
-    </wire>
-    <wire>
-      <p1 x="2560" y="1380"/>
-      <p2 x="2560" y="1400"/>
-    </wire>
-    <wire>
-      <p1 x="2560" y="1420"/>
-      <p2 x="2560" y="1460"/>
-    </wire>
-    <wire>
       <p1 x="1540" y="2380"/>
       <p2 x="1540" y="2440"/>
     </wire>
@@ -3555,6 +3207,10 @@ end Behavioral;</string>
     <wire>
       <p1 x="20" y="2340"/>
       <p2 x="20" y="2440"/>
+    </wire>
+    <wire>
+      <p1 x="20" y="2200"/>
+      <p2 x="20" y="2220"/>
     </wire>
     <wire>
       <p1 x="1560" y="1760"/>
@@ -3643,10 +3299,6 @@ end Behavioral;</string>
     <wire>
       <p1 x="2620" y="2380"/>
       <p2 x="2620" y="2460"/>
-    </wire>
-    <wire>
-      <p1 x="2620" y="1400"/>
-      <p2 x="2620" y="1420"/>
     </wire>
     <wire>
       <p1 x="-320" y="2160"/>

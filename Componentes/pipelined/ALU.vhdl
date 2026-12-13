@@ -23,8 +23,6 @@ ARCHITECTURE ALU_logic OF ALU IS
 	signal and_temp : STD_LOGIC_VECTOR(31 downto 0);
 	signal or_temp : STD_LOGIC_VECTOR(31 downto 0);
 	signal xor_temp : STD_LOGIC_VECTOR(31 downto 0);
-	signal sll_temp : STD_LOGIC_VECTOR(31 downto 0);
-	signal srl_temp : STD_LOGIC_VECTOR(31 downto 0);
 
     	signal Cin_vec  : UNSIGNED(32 downto 0);
 
@@ -32,12 +30,10 @@ ARCHITECTURE ALU_logic OF ALU IS
 		and_temp <= A AND B;
 		or_temp <= A OR B;
 		xor_temp <= A XOR B;
-		sll_temp <= std_logic_vector(shift_left(unsigned(A), to_integer(unsigned(B))));
-		srl_temp <= std_logic_vector(shift_right(unsigned(A), to_integer(unsigned(B))));
 
 ------------------------------------
 
-    B_eff <= (B xor allOne) WHEN (selector = "01") ELSE
+    B_eff <= (B xor allOne) WHEN (selector = "001") ELSE
 		B;
 
     Cin_vec <= unsigned(allZero & selector(0));
@@ -49,8 +45,6 @@ ARCHITECTURE ALU_logic OF ALU IS
     Result <= and_temp WHEN (selector = "010") ELSE
 		or_temp WHEN (selector = "011") ELSE
 		xor_temp WHEN (selector = "100") ELSE
-		sll_temp WHEN (selector = "101") ELSE
-		srl_temp WHEN (selector = "110") ELSE
 		Res_temp;
 
 	END ALU_logic;
